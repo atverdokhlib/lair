@@ -576,7 +576,7 @@ async function save() {
     for (const x of r.results) sites[x.site] = x.error ? `помилка: ${x.error}` : x.unchanged ? 'без змін' : 'збирається…';
     state.notice = {
       kind: bad.length ? 'err' : 'ok',
-      title: bad.length ? 'Збережено не всюди. Натисни «Зберегти» ще раз, повтор безпечний.' : 'Збережено. Сайти оновляться за 1-3 хвилини.',
+      title: bad.length ? 'Збережено не всюди. Натисни «Зберегти» ще раз, повтор безпечний.' : 'Збережено. Сайт оновиться за 1-3 хвилини.',
       text: r.summary?.length ? r.summary.slice(0, 8).join('; ') + (r.summary.length > 8 ? '…' : '') : '',
       sites,
     };

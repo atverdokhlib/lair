@@ -6,8 +6,9 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=simple
-User=lair
-Group=lair
+# Окремий користувач: ключі цього сервісу не бачать збірка сайту й інші сервіси
+User=lair-chat
+Group=lair-chat
 # Файл читає systemd від root, тому він може мати права 600 root:root
 EnvironmentFile=/etc/lair-chat.env
 Environment=NODE_ENV=production

@@ -142,6 +142,7 @@ node -v        # має бути v22.23.4 або новіше
 
 # 2. Користувач і папки
 sudo useradd --system --home-dir /opt/lair --create-home --shell /usr/sbin/nologin lair
+for s in mailer chat admin; do sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin lair-$s; done
 sudo install -d -o lair -g lair /var/www/lair/releases
 
 # 3. Код і налаштування

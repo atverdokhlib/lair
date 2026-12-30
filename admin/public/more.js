@@ -274,7 +274,7 @@ function ordersView() {
           [['open', `Нові і в роботі (${(counts.new || 0) + (counts.work || 0)})`], ['', `Усі (${d.orders.length})`], ...Object.entries(d.statuses).map(([k, t]) => [k, `${t} (${counts[k] || 0})`])]
             .map(([v, t]) => h('option', { value: v, selected: ordersFilter.status === v }, t))),
         h('button', { class: 'btn', type: 'button', onclick: reload }, 'Оновити')),
-      h('p', { class: 'hint' }, 'Тут кожна заявка з форм обох сайтів, навіть якщо лист не дійшов. Дані покупців зберігаються лише на сервері.'),
+      h('p', { class: 'hint' }, 'Тут кожна заявка з форм сайту, навіть якщо лист не дійшов. Дані покупців зберігаються лише на сервері.'),
       listBox);
   });
 }
@@ -340,7 +340,7 @@ async function rollbackDialog(sha) {
       e.target.textContent = 'Відкочую…';
       try {
         const r = await api('/history/rollback', { sha });
-        if (showSaved(r, 'Відкочено. Сайти оновляться за 1-3 хвилини.')) {
+        if (showSaved(r, 'Відкочено. Сайт оновиться за 1-3 хвилини.')) {
           cache.articles = null; cache.banners = null;
           if (!changeCount()) await load();
         }
@@ -443,7 +443,7 @@ function openArticle(a, cats) {
       e.target.disabled = true;
       try {
         const r = await api('/articles/delete', { slug: a.slug });
-        if (showSaved(r, 'Статтю видалено. Сайти оновляться за 1-3 хвилини.')) cache.articles = null;
+        if (showSaved(r, 'Статтю видалено. Сайт оновиться за 1-3 хвилини.')) cache.articles = null;
         close(); render();
       } catch (x) { showErr(x.message); e.target.disabled = false; }
     } }, 'Видалити'),
@@ -471,7 +471,7 @@ function openArticle(a, cats) {
       e.target.textContent = 'Публікую…';
       try {
         const r = await api('/articles/save', { article, uploads: upload ? { [upload.id]: upload.dataUrl } : {} });
-        if (showSaved(r, article.data.draft ? 'Чернетку збережено.' : 'Статтю збережено. Сайти оновляться за 1-3 хвилини.')) cache.articles = null;
+        if (showSaved(r, article.data.draft ? 'Чернетку збережено.' : 'Статтю збережено. Сайт оновиться за 1-3 хвилини.')) cache.articles = null;
         close(); render(); window.scrollTo({ top: 0, behavior: 'smooth' });
       } catch (x) { showErr(x.message); e.target.disabled = false; e.target.textContent = 'Зберегти й опублікувати'; }
     } }, 'Зберегти й опублікувати'),
@@ -484,7 +484,7 @@ function openArticle(a, cats) {
 // 4. Банери
 // =====================================================================
 const COLOR_NAMES = { blue: 'Синій', red: 'Червоний', dark: 'Темний' };
-const SITE_KEYS = { main: 'Основний сайт', city2: 'Копія (місто 2)' };
+const SITE_KEYS = { main: 'Сайт LAir' };
 let bannersDraft = null; // { items, uploads: Map }
 
 function bannersView() {
@@ -499,7 +499,7 @@ function bannersView() {
       const used = new Set(bannersDraft.items.map((b) => b.image).filter((x) => x?.startsWith('upload:')).map((x) => x.slice(7)));
       try {
         const r = await api('/banners/save', { items: bannersDraft.items, uploads: Object.fromEntries([...bannersDraft.uploads].filter(([id]) => used.has(id))) });
-        if (showSaved(r, 'Банери збережено. Сайти оновляться за 1-3 хвилини.')) { cache.banners = null; bannersDraft = null; }
+        if (showSaved(r, 'Банери збережено. Сайт оновиться за 1-3 хвилини.')) { cache.banners = null; bannersDraft = null; }
       } catch (x) { state.notice = { kind: 'err', title: 'Банери не збережено', text: x.message }; }
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });

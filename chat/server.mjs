@@ -5,7 +5,7 @@
 //   ANTHROPIC_API_KEY  ключ Claude API, лише на сервері
 //   CHAT_MODEL         модель, типово claude-opus-5-6
 //   CONTEXT_FILE       assistant-context.txt зібраного сайту (systemd задає шлях)
-//   SITE_URL, ALLOWED_ORIGINS, PORT, RATE_MAX (на IP за 10 хв), DAILY_MAX (усього за добу)
+//   SITE_URL, ALLOWED_ORIGINS, PORT, RATE_MAX (на IP за 10 хв), IP_DAILY_MAX (на IP за добу), DAILY_MAX (усього за добу)
 import http from 'node:http';
 import { readFileSync, statSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -42,7 +42,7 @@ export function loadConfig(env = process.env) {
     model: env.CHAT_MODEL || 'claude-opus-5-6',
     apiKey: env.ANTHROPIC_API_KEY || '',
     contextFile: env.CONTEXT_FILE || '',
-    rateMax: Number(env.RATE_MAX || 20), dailyMax: Number(env.DAILY_MAX || 500),
+    rateMax: Number(env.RATE_MAX || 20), ipDailyMax: Number(env.IP_DAILY_MAX || 60), dailyMax: Number(env.DAILY_MAX || 300),
   };
 }
 
@@ -58,19 +58,19 @@ export function contextLoader(file) {
   };
 }
 
-export function limiter({ rateMax, dailyMax }, now = Date.now) {
+export function limiter({ rateMax, dailyMax, ipDailyMax = Infinity }, now = Date.now) {
   const WINDOW = 10 * 60_000;
-  const hits = new Map();
+  const hits = new Map(), perDay = new Map();
   let day = '', total = 0;
   return (ip) => {
     const t = now();
     const today = new Date(t).toISOString().slice(0, 10);
-    if (today !== day) { day = today; total = 0; hits.clear(); }
-    if (total >= dailyMax) return false;
+    if (today !== day) { day = today; total = 0; hits.clear(); perDay.clear(); }
+    if (total >= dailyMax || (perDay.get(ip) || 0) >= ipDailyMax) return false;
     const list = (hits.get(ip) || []).filter((x) => t - x < WINDOW);
     if (list.length >= rateMax) return false;
     if (hits.size > 5000) for (const [k, v] of hits) if (t - v.at(-1) >= WINDOW) hits.delete(k);
-    list.push(t); hits.set(ip, list); total++;
+    list.push(t); hits.set(ip, list); perDay.set(ip, (perDay.get(ip) || 0) + 1); total++;
     return true;
   };
 }
@@ -134,7 +134,7 @@ export function createServer(c = loadConfig(), client = c.apiKey ? new Anthropic
     try {
       const stream = client.beta.messages.stream({
         model: c.model,
-        max_tokens: 8000,
+        max_tokens: 3000,
         output_config: { effort: 'low' },
         // Правила і довідник однакові для всіх, тому кешуються і коштують значно менше
         system: [{ type: 'text', text: RULES + info, cache_control: { type: 'ephemeral' } }],

@@ -67,6 +67,12 @@ test('ліміт на IP і на добу', async () => {
   t += 86400_000;
   assert.equal(allow('c'), true);
 });
+test('одна IP не вичерпує добовий ліміт усіх', () => {
+  let t = Date.parse('2026-01-01T10:00:00Z');
+  const allow = limiter({ rateMax: 10, dailyMax: 100, ipDailyMax: 2 }, () => t);
+  const next = (ip) => { t += 11 * 60_000; return allow(ip); };
+  assert.deepEqual([next('a'), next('a'), next('a'), next('b')], [true, true, false, true]);
+});
 test('збій API і відмова моделі', async () => {
   const a = await start(fake(['Поч'], { fail: true }));
   assert.deepEqual(await events(await a.ask(hi)), [{ text: 'Поч' }, { error: 'upstream' }]);

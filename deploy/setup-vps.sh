@@ -97,6 +97,10 @@ fi
 
 step "Користувач $APP_USER і папки"
 id "$APP_USER" &>/dev/null || useradd --system --home-dir "$APP_DIR" --create-home --shell /usr/sbin/nologin "$APP_USER"
+# Пошта, помічник і адмінка працюють від окремих користувачів: код зі збірки (npm) не прочитає їхні ключі
+for service in mailer chat admin; do
+  id "lair-$service" &>/dev/null || useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "lair-$service"
+done
 install -d -o "$APP_USER" -g "$APP_USER" "$APP_DIR" "$WEB_ROOT" "$WEB_ROOT/releases"
 
 step "Налаштування $ENV_FILE"
@@ -126,7 +130,11 @@ else
   sudo -u "$APP_USER" git -C "$APP_DIR/src" fetch --quiet origin "$BRANCH"
   sudo -u "$APP_USER" git -C "$APP_DIR/src" reset --hard --quiet FETCH_HEAD
 fi
-SRC="$APP_DIR/src/deploy"
+# Файли, які встановлює root (nginx, systemd), беремо з окремої копії, куди користувач сайту не може писати
+ROOT_SRC=$(mktemp -d)
+trap 'rm -rf "$ROOT_SRC"' EXIT
+git clone --quiet --depth 1 --branch "$BRANCH" "$REPO_URL" "$ROOT_SRC/src"
+SRC="$ROOT_SRC/src/deploy"
 
 if [[ ! -f "$MAIL_ENV" ]]; then
   # Шаблон без пароля; пароль SMTP вписується вручну (див. docs/MAIL.md)
@@ -169,7 +177,7 @@ else
 fi
 
 step "Перша збірка (1-3 хвилини)"
-sudo -u "$APP_USER" env HOME="$APP_DIR" CONFIG="$ENV_FILE" bash "$SRC/deploy.sh"
+sudo -u "$APP_USER" env HOME="$APP_DIR" CONFIG="$ENV_FILE" bash "$APP_DIR/src/deploy/deploy.sh"
 
 step "nginx"
 nginx -t 2>/dev/null || die "конфіг nginx на цьому сервері вже з помилкою (ще до сайту LAir). Подивись: sudo nginx -t"
@@ -315,6 +323,12 @@ if [[ "$https_check" == "301 https://$DOMAIN/" ]]; then
   fi
 else
   echo "https://$DOMAIN/ відповідає: ${https_check:-немає відповіді}"
+  # Відповідь може йти ще зі старого сервера: новий сайт має файл /assistant-context.txt
+  if curl -fsS -o /dev/null --max-time 15 "https://$DOMAIN/assistant-context.txt" 2>/dev/null; then
+    echo "Це вже новий сайт."
+  else
+    echo "Це ще НЕ новий сайт: DNS досі веде на старий сервер або сертифіката ще немає. До зміни DNS це нормально."
+  fi
 fi
 
 step "Готово"
