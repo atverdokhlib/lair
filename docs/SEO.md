@@ -24,7 +24,7 @@
 8. Заміни посилання на `https://lair.ua` у соцмережах, підписах листів, у партнерів.
 9. Перевір розмітку товару: https://search.google.com/test/rich-results.
 
-Якщо в Cloudflare ввімкнено керування `robots.txt` або блокування AI-ботів (Security → Bots), виріши, чи потрібно це: блокування прибирає сайт із відповідей ChatGPT, Claude та інших.
+Cloudflare на `lair.ua` додає до `robots.txt` заборону для ботів, що збирають тексти для навчання AI (GPTBot, ClaudeBot, Google-Extended та інші). На пошук Google це не впливає. Якщо хочеш, щоб AI-моделі краще знали бренд, вимкни керований `robots.txt` у налаштуваннях AI-ботів у Cloudflare.
 
 ## Далі
 
