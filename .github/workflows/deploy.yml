@@ -50,7 +50,7 @@ jobs:
         env:
           # Довгий заголовок чи тире з адмінки: попередження, а не зупинка публікації. Биті сторінки зупиняють завжди.
           CONTENT_WARN: '1'
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
