@@ -11,6 +11,8 @@
 - AI-помічник ([docs/CHAT.md](docs/CHAT.md)): на GitHub Pages відповідає з довідника сайту, з сервером `chat/` через Claude.
 - SEO: canonical, sitemap, JSON-LD (Product, ItemList, FAQPage, BlogPosting), Open Graph, `llms.txt`, перенаправлення зі старих адрес WordPress. Індексація відкрита лише на `lair.com.ua`.
 
+Посібник для тих, хто веде сайт: **[docs/README.md](docs/README.md)**.
+
 ## Де що змінювати
 
 ```

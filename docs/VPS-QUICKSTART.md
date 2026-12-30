@@ -1,6 +1,6 @@
 # Запуск на VPS: коротко
 
-Повна інструкція з поясненнями: [VPS.md](VPS.md).
+Повна інструкція з поясненнями: [VPS.md](VPS.md). Посібник з усього сайту: [README.md](README.md).
 
 ## Що потрібно
 
@@ -14,19 +14,33 @@
 
 Скрипт сам поставить: Node.js 22 (≥ 22.23.4), npm, git, nginx, certbot.
 
-## 6 кроків
+## 7 кроків
 
-1. **DNS.** У реєстратора домену: A-запис `@` і `www` на IP VPS.
-   **Cloudflare:** SSL/TLS → Overview → **Full (strict)**, інакше буде "забагато переспрямувань". Перший сертифікат отримуй із сірою хмаркою (DNS only), потім вмикай помаранчеву. Деталі в [VPS.md](VPS.md#якщо-домен-у-cloudflare).
-2. **Встановлення** (на VPS, одна команда):
+Старий сайт працює до кроку 6, тому кроки 1-5 можна робити будь-коли.
+
+1. **Встановлення** (на VPS, впиши свою пошту):
    ```bash
    curl -fsSL https://raw.githubusercontent.com/atverdokhlib/lair/main/deploy/setup-vps.sh \
      | sudo DOMAIN=lair.com.ua EMAIL=твоя@пошта bash
    ```
-3. **Пошта для заявок:** впиши пароль SMTP у `/etc/lair-mail.env` і перевір `sudo lair-mail-check --test-mail`. Деталі в [MAIL.md](MAIL.md).
-4. **AI-помічник** (необов'язково): ключ у `/etc/lair-chat.env`, деталі в [CHAT.md](CHAT.md).
-5. **Перевірка:** відкрий https://lair.com.ua, форму заявки і помічника.
-6. **Готово.** Сайт сам оновлюється протягом 10 хвилин після коміту в `main`.
+   Інші сайти на сервері скрипт не чіпає. Якщо порти зайняті або домен уже налаштований, він зупиниться і пояснить причину.
+2. **Ключ Claude** для помічника: рядок `ANTHROPIC_API_KEY=` у `sudo nano /etc/lair-chat.env`. Деталі в [CHAT.md](CHAT.md).
+3. **Пошта для заявок:** `SMTP_HOST` і `SMTP_PASS='...'` у `sudo nano /etc/lair-mail.env`. Деталі в [MAIL.md](MAIL.md).
+4. **Ще раз команда з кроку 1.** Вона вмикає помічника і перевіряє пошту.
+5. **Перевірка до зміни DNS:**
+   ```bash
+   curl -s --resolve lair.com.ua:80:127.0.0.1 http://lair.com.ua/ | grep -o '<title>[^<]*'
+   curl -s http://127.0.0.1:8798/api/chat/health      # "configured":true
+   sudo lair-mail-check --test-mail                   # пробний лист
+   ```
+6. **DNS і HTTPS.** У Cloudflare зміни A-записи `@` і `www` на IP сервера, хмарка сіра (DNS only). Записи MX, TXT і `mail` не чіпай: від них залежить пошта. Коли `dig +short lair.com.ua` поверне IP сервера:
+   ```bash
+   sudo certbot --nginx -d lair.com.ua -d www.lair.com.ua --redirect -m твоя@пошта --agree-tos -n
+   ```
+   Після цього поверни помаранчеву хмарку і вибери SSL/TLS → Overview → **Full (strict)**. Цей режим діє на всі піддомени, деталі в [VPS.md](VPS.md#якщо-домен-у-cloudflare).
+7. **Адмінка:** токен GitHub і логін за [ADMIN.md](ADMIN.md).
+
+Далі сайт сам оновлюється протягом 10 хвилин після коміту в `main`.
 
 ## Як оновити сайт
 
