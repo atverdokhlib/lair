@@ -13,7 +13,7 @@ GitHub (main) ──git fetch──> /opt/lair/src ──npm run build──> di
                          /var/www/lair/current ──> (symlink на останню версію)
                                                                           │
                                                        nginx :80/:443 ──> відвідувач
-Браузер ──(заявки з форм)──> nginx /api/mail/ ──> mailer (127.0.0.1:8787) ──SMTP──> пошта
+Браузер ──(заявки з форм)──> nginx /api/mail/ ──> mailer (127.0.0.1:8797) ──SMTP──> пошта
 ```
 
 Заявки з форм надсилає листом через SMTP маленький сервіс `mailer/` (Node.js, systemd `lair-mailer`). Налаштування і пароль у `/etc/lair-mail.env`, інструкція в [MAIL.md](MAIL.md).

@@ -12,6 +12,6 @@ set -a
 source "$ENV_FILE"
 set +a
 echo "Сервіс: $(systemctl is-active lair-mailer 2>/dev/null || true)"
-echo "Health: $(curl -s --max-time 5 "http://127.0.0.1:${PORT:-8787}/api/mail/health" || echo 'немає відповіді')"
+echo "Health: $(curl -s --max-time 5 "http://127.0.0.1:${PORT:-8797}/api/mail/health" || echo 'немає відповіді')"
 # Код сервісу належить lair, тому й виконується від lair, а не від root
 exec runuser -u "${APP_USER:-lair}" -- "$(command -v node)" "$APP_DIR/mailer/server.mjs" "${1:---check}"

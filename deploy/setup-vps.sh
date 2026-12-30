@@ -48,6 +48,17 @@ if [[ -d /etc/nginx ]] && [[ "${FORCE:-0}" != 1 ]]; then
   fi
 fi
 
+# На сервері можуть жити інші сайти: не займаємо їхні порти і не ставимо nginx поруч з Apache
+listeners=$(ss -ltnpH 2>/dev/null || true)
+web_other=$(awk '$4 ~ /:(80|443)$/' <<<"$listeners" | grep -v '"nginx"' || true)
+[[ -z "$web_other" ]] || die "порт 80 або 443 зайняла інша програма (Apache, Docker, панель хостингу?), nginx не запуститься. Нічого не змінено. Надішли цей рядок розробнику: $web_other"
+for unit in mailer:8797 chat:8798 admin:8799; do
+  if ! systemctl is-active --quiet "lair-${unit%%:*}" 2>/dev/null \
+     && awk -v p=":${unit##*:}$" '$4 ~ p' <<<"$listeners" | grep -q .; then
+    die "порт ${unit##*:} зайнято іншою програмою, а він потрібен для lair-${unit%%:*}. Нічого не змінено."
+  fi
+done
+
 step "Системні пакети"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
@@ -147,9 +158,22 @@ step "Перша збірка (1-3 хвилини)"
 sudo -u "$APP_USER" env HOME="$APP_DIR" CONFIG="$ENV_FILE" bash "$SRC/deploy.sh"
 
 step "nginx"
+nginx -t 2>/dev/null || die "конфіг nginx на цьому сервері вже з помилкою (ще до сайту LAir). Подивись: sudo nginx -t"
+conf_backup=$(mktemp)
+if [[ -f /etc/nginx/sites-available/lair.conf ]]; then cp -p /etc/nginx/sites-available/lair.conf "$conf_backup"; fi
 sed -e "s/lair\.com\.ua/$DOMAIN/g" \
   "$SRC/nginx/lair.conf" > /etc/nginx/sites-available/lair.conf
+# Сервер без IPv6: nginx не зможе слухати [::]
+[[ -e /proc/net/if_inet6 ]] || sed -i '/listen \[::\]/d' /etc/nginx/sites-available/lair.conf
 ln -sfn /etc/nginx/sites-available/lair.conf /etc/nginx/sites-enabled/lair.conf
+# Якщо наш конфіг не сумісний з рештою, прибираємо його: інші сайти мають пережити перезапуск nginx
+if ! nginx -t; then
+  if [[ -s "$conf_backup" ]]; then cp -p "$conf_backup" /etc/nginx/sites-available/lair.conf
+  else rm -f /etc/nginx/sites-enabled/lair.conf; fi
+  rm -f "$conf_backup"
+  die "конфіг LAir не підійшов до цього nginx, повернуто як було. Надішли розробнику рядки вище."
+fi
+rm -f "$conf_backup"
 # Стандартна сторінка "Welcome to nginx" не потрібна. Але часто в default дописують інші
 # сайти або проксі на бекенд, тому вимикаємо його, лише якщо він справді стандартний.
 default_site=/etc/nginx/sites-enabled/default
@@ -196,7 +220,7 @@ systemctl enable lair-chat.service
 systemctl restart lair-chat.service
 if grep -qE '^ANTHROPIC_API_KEY=.+' "$CHAT_ENV"; then
   sleep 2
-  curl -fsS --max-time 5 http://127.0.0.1:8788/api/chat/health || echo "Помічник не відповідає, дивись: journalctl -u lair-chat -n 50"
+  curl -fsS --max-time 5 http://127.0.0.1:8798/api/chat/health || echo "Помічник не відповідає, дивись: journalctl -u lair-chat -n 50"
   echo
 else
   echo "Ключ Claude API ще не вписано, на сайті працює довідковий режим без AI."
@@ -209,7 +233,7 @@ systemctl enable lair-admin.service
 if grep -qE '^GITHUB_TOKEN=.+' "$ADMIN_ENV" && { grep -qE '^ADMIN_EMAILS=.+' "$ADMIN_ENV" || grep -qE '^ADMIN_USERS=.+' "$ADMIN_ENV"; }; then
   systemctl restart lair-admin.service
   sleep 2
-  if curl -fsS -o /dev/null --max-time 5 http://127.0.0.1:8789/admin/; then
+  if curl -fsS -o /dev/null --max-time 5 http://127.0.0.1:8799/admin/; then
     echo "Адмінка працює: https://$DOMAIN/admin/"
   else
     echo "Адмінка не відповідає, дивись: journalctl -u lair-admin -n 50"

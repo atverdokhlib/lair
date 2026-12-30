@@ -39,7 +39,7 @@ export function loadConfig(env = process.env) {
       return { repo, name: basename(repo), webRoot };
     });
   return {
-    port: Number(env.PORT || 8789),
+    port: Number(env.PORT || 8799),
     host: env.HOST || '127.0.0.1',
     // Адмінку можна відкривати на кількох доменах (основний сайт і копії): той самий сервіс за nginx кожного сайту
     origins: String(env.ORIGIN || 'https://lair.com.ua').split(',').map((s) => s.trim().replace(/\/$/, '')).filter(Boolean),

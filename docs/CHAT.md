@@ -14,7 +14,7 @@ GitHub Pages віддає лише статичні файли, тому сам 
 1. Створи окремий ключ на https://platform.claude.com і постав місячний ліміт витрат.
 2. На VPS (після `setup-vps.sh`): `sudo nano /etc/lair-chat.env`, рядок `ANTHROPIC_API_KEY=...`.
 3. Запусти `setup-vps.sh` ще раз: він перезапустить сервіс, додасть `CHAT_ENDPOINT=/api/chat` і збере сайт.
-4. Перевір: `curl -s http://127.0.0.1:8788/api/chat/health` має показати `"configured":true,"context":true`.
+4. Перевір: `curl -s http://127.0.0.1:8798/api/chat/health` має показати `"configured":true,"context":true`.
 
 Якщо сайт лишається на GitHub Pages, а на сервері працює лише сервіс: додай змінну репозиторію `CHAT_ENDPOINT=https://<адреса сервера>/api/chat` (Settings → Secrets and variables → Actions → Variables), а адресу сайту в `ALLOWED_ORIGINS`.
 

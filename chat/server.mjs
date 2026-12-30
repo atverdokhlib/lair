@@ -38,7 +38,7 @@ export function loadConfig(env = process.env) {
     try { origins.add(new URL(u.trim()).origin); } catch { /* порожній або хибний рядок */ }
   }
   return {
-    port: Number(env.PORT || 8788), host: env.HOST || '127.0.0.1', origins,
+    port: Number(env.PORT || 8798), host: env.HOST || '127.0.0.1', origins,
     model: env.CHAT_MODEL || 'claude-opus-5-6',
     apiKey: env.ANTHROPIC_API_KEY || '',
     contextFile: env.CONTEXT_FILE || '',

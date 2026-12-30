@@ -8,7 +8,7 @@
 ## Як це працює
 
 ```
-браузер → nginx /admin/ → сервіс admin/ (127.0.0.1:8789)
+браузер → nginx /admin/ → сервіс admin/ (127.0.0.1:8799)
                              │ коміт через GitHub API
                              ├─ atverdokhlib/lair     src/data/*.json, public/img/p/a/*.webp
                              └─ atverdokhlib/lair-city2  ті самі файли

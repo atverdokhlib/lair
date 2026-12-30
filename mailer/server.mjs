@@ -25,7 +25,7 @@ export function loadConfig(env = process.env) {
   (env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean).forEach(addOrigin);
   const port = Number(env.SMTP_PORT || 465);
   return {
-    port: Number(env.PORT || 8787),
+    port: Number(env.PORT || 8797),
     host: env.HOST || '127.0.0.1',
     site,
     origins,

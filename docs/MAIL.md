@@ -3,7 +3,7 @@
 Заявки з форми надсилає листом невеликий сервіс `mailer/` на тому ж VPS, що й сайт.
 
 ```
-Браузер ──POST /api/mail/backcall──> nginx ──> mailer (127.0.0.1:8787) ──SMTP──> поштовий сервер ──> info@
+Браузер ──POST /api/mail/backcall──> nginx ──> mailer (127.0.0.1:8797) ──SMTP──> поштовий сервер ──> info@
 ```
 
 - Пароль SMTP лежить лише у файлі `/etc/lair-mail.env` на сервері (права 600, власник root). У репозиторії його немає і бути не повинно: репозиторій публічний.
@@ -48,7 +48,7 @@
 systemctl status lair-mailer                  # чи працює
 journalctl -u lair-mailer -n 50               # журнал (sent order ..., smtp error ...)
 sudo systemctl restart lair-mailer            # після зміни /etc/lair-mail.env
-curl -s http://127.0.0.1:8787/api/mail/health            # {"ok":true,"configured":true}
+curl -s http://127.0.0.1:8797/api/mail/health            # {"ok":true,"configured":true}
 ```
 
 Відповіді сервісу: `200` надіслано, `400` помилка в полях або спам, `403` чужий сайт, `429` забагато заявок, `502` SMTP не прийняв лист (дивись журнал), `503` не задано SMTP_HOST, MAIL_FROM чи MAIL_TO.
