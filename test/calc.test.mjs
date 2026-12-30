@@ -1,47 +1,43 @@
-// Формула калькулятора камери: public/calc/lair-calc.js, спільна для настільної і мобільної версій.
+// Розрахунок холодильної камери: src/lib/coldroom.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
+import { K, coldLoad, monthlyKWh, pickUnit, productEnergy, uValue } from '../src/lib/coldroom.mjs';
+import { goods, units, walls } from '../src/data/coldroom.mjs';
 
-const read = (f) => readFileSync(new URL(`../public/calc/${f}`, import.meta.url), 'utf8');
-const ctx = vm.createContext({});
-vm.runInContext(read('lair-calc.js'), ctx);
-const K = ctx.LairCalc;
 const near = (a, b, e = 0.005) => assert.ok(Math.abs(a - b) < e, `${a} != ${b}`);
+const milk = goods.find((g) => g.id === 'milk');
+const base = { length: 4, width: 3, height: 2.5, tIn: 4, tOut: 30, wall: 'p80', good: 'milk', mass: 100, turn: 0.2, tGood: 20, hours: 4, doors: 10, people: 0 };
 
-const L = 4, W = 3, H = 2.5;
-const panel = (mm) => [L * H, W * H, L * H, W * H, L * W, L * W].map((area, i) => ({ name: `п${i}`, area, layers: [{ k: 0.03, mm }] }));
-const base = { tOut: 30, tIn: 4, surfaces: panel(80), products: [], doorOpenings: 0, doorSeconds: 0, doorArea: 2, lightingW: 0, people: 0, equipmentW: 0 };
-const milk = { mass: 100, turn: 0.2, tInit: 20, hours: 4, cp: 3.9, freeze: -0.5, water: 0.87, cpFrozen: 1.8, respirationW: 0 };
-
-test('тепловтрати камери з панелей 80 мм', () => {
-  near(K.uValue({ layers: [{ k: 0.03, mm: 80 }] }), 0.3525);
-  near(K.load(base).walls, 0.541); // 0,3525 * 59 м² * 26 °C
+test('типова камера 30 м³: 1,2 кВт і один S2.0k, як у попередній версії', () => {
+  const r = coldLoad(base);
+  near(uValue(walls[0].layers), 0.3525);
+  near(r.shell, 0.541); near(r.need, 1.217);
+  assert.deepEqual([pickUnit(r.need, 'S').slug, pickUnit(r.need, 'S').count], ['eco-cool-s2-0k', 1]);
 });
 test('тепло продукту враховано один раз, за час охолодження', () => {
-  const r = K.load({ ...base, products: [milk] });
-  near(r.cooling, 100 * 0.2 * 3.9 * 16 / (4 * 3600));
-  near(r.recommended, (r.walls + r.cooling) * 1.42);
-  near(K.load({ ...base, products: [{ ...milk, hours: 48 }] }).cooling, 100 * 0.2 * 3.9 * 16 / 86400);
+  const g = (o) => coldLoad({ ...base, ...o }).goods - 0.0024;
+  near(g({}), 20 * 3.9 * 16 / (4 * 3600), 0.0005);
+  near(g({ hours: 24 }), 20 * 3.9 * 16 / 86400, 0.0005);
 });
-test('двері, люди, освітлення й обладнання', () => {
-  const r = K.load({ ...base, doorOpenings: 20, doorSeconds: 30, people: 1, lightingW: 100, equipmentW: 200 });
-  near(r.extra, 20 * 30 * 2 * 0.8 * 1.29 * 1.006 * 26 / 86400 + 0.35 + 0.3);
+test('двері, люди і світло', () => near(coldLoad({ ...base, people: 1 }).other, 10 * 30 * 2 * 0.8 * K.AIR * 26 / 86400 + 0.35 + 0.04));
+test('замерзання додає приховану теплоту', () => near(productEnergy(milk, 20, 20, -18), 20 * (3.9 * 20.5 + 0.87 * 334 + 1.8 * 17.5), 0.01));
+test('без утеплення потрібно більше', () => {
+  assert.ok(coldLoad({ ...base, wall: 'brick' }).need > 2 * coldLoad(base).need);
+  assert.ok(coldLoad({ ...base, floorBare: true }).need > coldLoad(base).need);
 });
-test('замерзання продукту додає приховану теплоту', () => {
-  near(K.productEnergy(milk, -18), 20 * (3.9 * 20.5 + 0.87 * 334 + 1.8 * 17.5), 0.01);
+test('зовні холодніше: огородження не дає від\'ємного тепла', () => assert.equal(coldLoad({ ...base, tOut: 0 }).shell, 0));
+test('підбір: найменше агрегатів, завелика камера без поради', () => {
+  assert.deepEqual([pickUnit(3.05, 'S').slug, pickUnit(3.05, 'S').count], ['eco-cool-s4-1k', 1]);
+  assert.deepEqual([pickUnit(6, 'S').slug, pickUnit(6, 'S').count], ['eco-cool-s4-1k', 2]);
+  assert.equal(pickUnit(30, 'S'), null);
+  assert.equal(pickUnit(1, 'S', []), null);
 });
-test('без утеплення поверхня потрапляє в попередження', () => {
-  const s = panel(80); s[1] = { name: 'Стіна 2', area: 7.5, layers: [{ k: 1.7, mm: 200 }] };
-  assert.deepEqual([...K.uninsulated(s)], ['Стіна 2']);
-  assert.equal(K.uninsulated(panel(80)).length, 0);
+test('споживання зростає з навантаженням', () => {
+  const u = pickUnit(1.2, 'S');
+  assert.ok(monthlyKWh(1.2, u) > monthlyKWh(0.6, u));
 });
-test('зовні холодніше: навантаження не від\'ємне', () => assert.equal(K.load({ ...base, tOut: 0 }).walls, 0));
-test('обидві версії беруть формулу зі спільного файлу', () => {
-  for (const f of ['L-Air_Calculator_v4.html', 'L-Air_iOS.html']) {
-    const s = read(f);
-    assert.match(s, /<script src="lair-calc\.js">/, f);
-    assert.doesNotMatch(s, /doorLossFactor|numPeople \* 0\.3|getSafetyFactor/, f);
-  }
+test('агрегати калькулятора є в каталозі', () => {
+  const s = readFileSync(new URL('../src/data/catalog.json', import.meta.url), 'utf8');
+  for (const u of units) assert.ok(s.includes(`"${u.slug}"`), u.slug);
 });

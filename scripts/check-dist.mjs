@@ -12,8 +12,8 @@ const un = (s) => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp
 for (const f of files.filter((x) => /\.(html|txt|json|xml|webmanifest)$/.test(x))) {
   const s = readFileSync(f, 'utf8'), r = relative(dist, f), err = (m) => (soft && /^articles\//.test(r) ? warn : bad).push(`${r}: ${m}`), text = (m) => (soft ? warn : bad).push(`${r}: ${m}`);
   if (/[\u2013\u2014]/.test(s)) text('довге тире');
-  if (/example\.com|Назва Магазину|\/cart\/|undefined|NaN/.test(s) && !r.startsWith('calc/')) err('заглушка або порожнє значення');
-  if (!f.endsWith('.html') || r.startsWith('calc/')) continue;
+  if (/example\.com|Назва Магазину|\/cart\/|undefined|NaN/.test(s)) err('заглушка або порожнє значення');
+  if (!f.endsWith('.html')) continue;
   const ids = new Set([...s.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
   const markup = s.replace(/(<script\b[^>]*>)[\s\S]*?<\/script>/g, '$1');
   for (const m of markup.matchAll(/\s(?:href|src)="([^"]+)"/g)) {

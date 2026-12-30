@@ -24,6 +24,7 @@ src/data/errors.mjs        коди помилок
 src/data/faq.mjs           часті питання
 src/data/legacy.mjs        старі адреси WordPress
 src/lib/advise.mjs         формула підбору потужності
+src/lib/coldroom.mjs       формула холодильної камери, дані в src/data/coldroom.mjs
 src/content/articles/      новини і поради в Markdown (docs/ARTICLES.md)
 public/docs/               інструкції PDF
 chat/ mailer/ admin/       сервіси для сервера: AI, пошта, адмінка

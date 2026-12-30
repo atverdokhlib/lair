@@ -44,7 +44,7 @@ const names = Object.fromEntries(products.map((p) => [p.slug, p.name]));
     const msg = form.querySelector<HTMLTextAreaElement>('#bc-msg')!;
     if (model) msg.value = `Цікавить ${model}. Підкажіть, будь ласка, наявність, остаточну ціну і монтаж.`;
     else if (q.get('topic') === 'service') msg.value = 'Потрібен сервіс. Модель: , проблема: ';
-    else if (q.get('topic') === 'calc') { // Перехід з калькулятора камери: текст готує public/calc/lair-calc.js
+    else if (q.get('topic') === 'calc') { // Перехід з калькулятора камери: текст готує src/components/ColdRoom.astro
       try { msg.value = sessionStorage.getItem('lair-calc') || ''; } catch { /* сховище вимкнено */ }
     }
     form.addEventListener('submit', async (e) => {

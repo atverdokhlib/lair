@@ -1,0 +1,138 @@
+---
+// Калькулятор холодильної камери. Формула: src/lib/coldroom.mjs, довідкові дані: src/data/coldroom.mjs.
+import { products } from '../lib/catalog';
+import { SITE, url, priceLabel } from '../lib/site';
+import { goods, units, walls } from '../data/coldroom.mjs';
+const models = Object.fromEntries(units.flatMap((u) => {
+  const p = products.find((x) => x.slug === u.slug);
+  return p ? [[u.slug, { name: p.name, href: url(`/product/${p.slug}/`), price: priceLabel(p.price) }]] : [];
+}));
+const sizes = [['length', 'Довжина, м', 4, 0.5, 50], ['width', 'Ширина, м', 3, 0.5, 50], ['height', 'Висота, м', 2.5, 1.5, 10]] as const;
+---
+<div class="grid grid-cols-1 overflow-hidden rounded-[20px] border border-line lg:grid-cols-[1.2fr_1fr]" data-coldroom data-models={JSON.stringify(models)}>
+  <form class="grid content-start gap-5 p-5 sm:grid-cols-2 sm:p-8" novalidate>
+    <fieldset class="grid grid-cols-3 gap-3 sm:col-span-2">
+      <legend class="mb-2 font-semibold text-ink">Розміри камери</legend>
+      {sizes.map(([n, l, v, min, max]) => <div><label class="label" for={`cr-${n}`}>{l}</label><input id={`cr-${n}`} name={n} type="number" inputmode="decimal" step="0.1" min={min} max={max} value={v} class="input" /></div>)}
+    </fieldset>
+    <div><label class="label" for="cr-good">Що зберігаєте</label><select id="cr-good" name="good" class="input">{goods.map((g) => <option value={g.id} data-t={g.t}>{g.name}</option>)}</select></div>
+    <div><label class="label" for="cr-mass">Скільки, кг</label><input id="cr-mass" name="mass" type="number" inputmode="numeric" step="10" min="0" max="500000" value="100" class="input" /></div>
+    <div><label class="label" for="cr-tin">Температура в камері, °C</label><input id="cr-tin" name="tIn" type="number" step="1" min="-40" max="30" value={goods[0].t} class="input" /></div>
+    <div><label class="label" for="cr-wall">Стіни і стеля</label><select id="cr-wall" name="wall" class="input">{walls.map((w) => <option value={w.id}>{w.name}</option>)}</select></div>
+    <details class="group sm:col-span-2">
+      <summary class="flex min-h-11 cursor-pointer items-center font-semibold text-cold">Уточнити умови<span aria-hidden="true" class="ml-2">+</span></summary>
+      <div class="mt-3 grid gap-5 sm:grid-cols-2">
+        <div><label class="label" for="cr-tout">Найвища температура зовні, °C</label><input id="cr-tout" name="tOut" type="number" step="1" min="-10" max="60" value="30" class="input" /></div>
+        <div><label class="label" for="cr-turn">Скільки продуктів оновлюється за добу</label><select id="cr-turn" name="turn" class="input"><option value="0.1">десята частина</option><option value="0.2" selected>п'ята частина</option><option value="0.5">половина</option><option value="1">усі</option></select></div>
+        <div><label class="label" for="cr-tgood">Температура продуктів при завантаженні, °C</label><input id="cr-tgood" name="tGood" type="number" step="1" min="-30" max="60" value="20" class="input" /></div>
+        <div><label class="label" for="cr-hours">За скільки годин охолодити</label><select id="cr-hours" name="hours" class="input"><option value="4">4 години</option><option value="8">8 годин</option><option value="12">12 годин</option><option value="24">доба</option></select></div>
+        <div><label class="label" for="cr-doors">Як часто відчиняють двері</label><select id="cr-doors" name="doors" class="input"><option value="10">до 10 разів на добу</option><option value="30">до 30 разів</option><option value="60">до 60 разів</option><option value="150">постійно</option></select></div>
+        <div><label class="label" for="cr-people">Людей постійно працює всередині</label><select id="cr-people" name="people" class="input"><option value="0">немає</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div>
+        <div><label class="label" for="cr-tariff">Тариф, грн/кВт·год</label><input id="cr-tariff" name="tariff" type="number" inputmode="decimal" step="0.01" min="0" max="100" value="4.32" class="input" /><p class="mt-1 text-[13px] text-mute">4,32 для населення. Для бізнесу вкажіть свій.</p></div>
+        <label class="flex min-h-12 cursor-pointer items-center gap-3 self-center text-[15px]"><input type="checkbox" name="floorBare" class="h-5 w-5 accent-cold" />Підлога без утеплення</label>
+      </div>
+    </details>
+  </form>
+  <div class="bg-cold-50 p-5 sm:p-8">
+    <div aria-live="polite">
+      <p class="hidden text-[15px] text-err" data-error>Перевірте розміри, температуру і масу: одне зі значень порожнє або завелике.</p>
+      <div data-result>
+        <p class="text-[14px] text-ink-2">Потрібна потужність із запасом</p>
+        <p class="text-[2.4rem] leading-tight font-bold text-ink" data-kw></p>
+        <p class="mt-3 hidden rounded-[10px] bg-white px-4 py-3 text-[15px] text-ink" data-note></p>
+        <ul class="mt-4 space-y-2" data-list></ul>
+        <p class="mt-4 text-[15px] text-ink-2" data-cost></p>
+        <details class="mt-3">
+          <summary class="flex min-h-11 cursor-pointer items-center text-[15px] font-semibold text-cold">З чого складається<span aria-hidden="true" class="ml-2">+</span></summary>
+          <dl class="mt-1 divide-y divide-line text-[15px]" data-parts></dl>
+        </details>
+      </div>
+    </div>
+    <a href={url('/backcall/?topic=calc')} rel="nofollow" class="btn-primary mt-5 w-full" data-send>Надіслати розрахунок менеджеру</a>
+    <p class="mt-4 text-[13px] text-mute">Розрахунок орієнтовний. Остаточно агрегат підбере менеджер {SITE.name}.</p>
+  </div>
+</div>
+<script>
+  import { K, coldLoad, monthlyKWh, pickUnit } from '../lib/coldroom.mjs';
+  import { goods, units, walls } from '../data/coldroom.mjs';
+  type Model = { name: string; href: string; price: string };
+  const dec = (n: number, d = 1) => n.toFixed(d).replace('.', ',');
+  const num = (n: number) => String(n).replace('.', ',');
+  const FLOWS: Record<string, string> = { S: 'один потік повітря', DD: 'два потоки повітря' };
+
+  document.querySelectorAll<HTMLElement>('[data-coldroom]').forEach((root) => {
+    const form = root.querySelector('form')!;
+    const models = JSON.parse(root.dataset.models!) as Record<string, Model>;
+    const onSale = units.filter((u) => models[u.slug]);
+    const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
+    const el = (tag: string, cls: string, text: string) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
+    let message = '';
+
+    const update = () => {
+      const f = new FormData(form);
+      const n = (k: string) => Number(f.get(k));
+      const bad = [...form.querySelectorAll<HTMLInputElement>('input[type=number]')].filter((i) => i.value === '' || i.validity.badInput || i.validity.rangeUnderflow || i.validity.rangeOverflow);
+      form.querySelectorAll('input[type=number]').forEach((i) => i.setAttribute('aria-invalid', String(bad.includes(i as HTMLInputElement))));
+      $('[data-error]').classList.toggle('hidden', !bad.length);
+      $('[data-result]').classList.toggle('hidden', bad.length > 0);
+      if (bad.length) { message = ''; return; }
+
+      const d = {
+        length: n('length'), width: n('width'), height: n('height'), tIn: n('tIn'), tOut: n('tOut'), wall: String(f.get('wall')), floorBare: f.has('floorBare'),
+        good: String(f.get('good')), mass: n('mass'), turn: n('turn'), tGood: n('tGood'), hours: n('hours'), doors: n('doors'), people: n('people'),
+      };
+      const r = coldLoad(d);
+      const wall = walls.find((w) => w.id === d.wall)!, good = goods.find((g) => g.id === d.good)!;
+      const fits = d.tIn >= K.T_MIN && d.tIn <= K.T_MAX;
+      const picks = fits ? ['S', 'DD'].map((s) => pickUnit(r.need, s, onSale)).filter((u) => u !== null) : [];
+      $('[data-kw]').textContent = `${dec(r.need)} кВт`;
+
+      const note = !fits ? `Агрегати ECO-COOL тримають від 0 до +25 °C, для ${num(d.tIn)} °C вони не підходять. Надішліть розрахунок, і менеджер підкаже інше обладнання.`
+        : !picks.length ? 'Для такої камери потрібен індивідуальний проєкт. Надішліть розрахунок менеджеру.'
+        : d.tOut <= d.tIn ? 'Зовні не тепліше, ніж у камері. Вкажіть найвищу температуру зовні за рік.'
+        : wall.bare ? 'Без утеплення камера втрачає багато холоду. Сендвіч-панелі зменшать і потужність, і рахунок за світло.'
+        : d.floorBare ? 'Через неутеплену підлогу втрачається багато холоду. Краще утеплити і її.' : '';
+      $('[data-note]').textContent = note;
+      $('[data-note]').classList.toggle('hidden', !note);
+
+      $('[data-list]').replaceChildren(...picks.map((u) => {
+        const m = models[u.slug], li = document.createElement('li');
+        const a = el('a', 'block rounded-[10px] bg-white px-4 py-3 text-[15px] hover:underline', '') as HTMLAnchorElement;
+        a.href = m.href;
+        a.append(el('span', 'block font-semibold text-cold', u.count > 1 ? `${u.count} × ${m.name}` : m.name), el('span', 'block text-[14px] text-ink-2', `${dec(u.kw * u.count)} кВт, ${FLOWS[u.series]}. ${m.price}`));
+        li.append(a);
+        return li;
+      }));
+      const kwh = picks.length ? Math.round(monthlyKWh(r.need, picks[0], d.people) / 10) * 10 : 0;
+      $('[data-cost]').textContent = kwh ? `Електроенергія: приблизно ${new Intl.NumberFormat('uk-UA').format(kwh)} кВт·год, або ${new Intl.NumberFormat('uk-UA').format(Math.round(kwh * n('tariff') / 10) * 10)} грн на місяць.` : '';
+      $('[data-parts]').replaceChildren(...([['Стіни, стеля, підлога', r.shell], ['Продукти', r.goods], ['Двері, люди, світло', r.other], [`Запас ${K.RESERVE * 100}%`, r.reserve]] as [string, number][]).map(([k, v]) => {
+        const row = el('div', 'flex justify-between gap-3 py-2', '');
+        row.append(el('dt', 'text-ink-2', k), el('dd', 'mono font-semibold', `${dec(v, 2)} кВт`));
+        return row;
+      }));
+
+      message = [
+        `Розрахунок холодильної камери ${num(d.length)}×${num(d.width)}×${num(d.height)} м.`,
+        `У камері ${num(d.tIn)} °C, зовні до ${num(d.tOut)} °C.`,
+        `Огородження: ${wall.name.toLowerCase()}${d.floorBare ? ', підлога без утеплення' : ''}.`,
+        `Продукти: ${good.name.toLowerCase()}, ${num(d.mass)} кг, за добу оновлюється ${Math.round(d.turn * 100)}%, охолодити з ${num(d.tGood)} °C за ${d.hours} год.`,
+        `Двері: до ${d.doors} разів на добу. Людей усередині: ${d.people}.`,
+        `Потрібна потужність: ${dec(r.need)} кВт із запасом.`,
+        picks.length ? `Калькулятор підібрав: ${picks.map((u) => `${u.count} × ${models[u.slug].name}`).join(' або ')}.` : '',
+        fits ? 'Перевірте, будь ласка, розрахунок і підкажіть ціну.' : 'Підкажіть, будь ласка, яке обладнання підійде.',
+      ].filter(Boolean).join('\n');
+    };
+
+    form.addEventListener('submit', (e) => e.preventDefault());
+    form.addEventListener('change', (e) => {
+      const s = e.target as HTMLSelectElement;
+      if (s.name === 'good') form.querySelector<HTMLInputElement>('[name=tIn]')!.value = s.selectedOptions[0].dataset.t!;
+      update();
+    });
+    form.addEventListener('input', update);
+    $('[data-send]').addEventListener('click', () => {
+      try { if (message) sessionStorage.setItem('lair-calc', message); else sessionStorage.removeItem('lair-calc'); } catch { /* сховище вимкнено: форма відкриється порожньою */ }
+    });
+    update();
+  });
+</script>
