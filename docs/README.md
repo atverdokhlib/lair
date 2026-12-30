@@ -194,3 +194,4 @@ npm run check && npm run build && npm test         # перед публікац
 | [MAIL.md](MAIL.md) | пошта для заявок |
 | [CHAT.md](CHAT.md) | AI-помічник |
 | [ARTICLES.md](ARTICLES.md) | новини і поради |
+| [SEO.md](SEO.md) | Google: що зробити в день запуску і далі |

@@ -11,7 +11,7 @@ export function getStaticPaths() {
 }
 const { c } = Astro.props as { c: Category };
 const ld = {
-  '@context': 'https://schema.org', '@type': 'ItemList', name: c.title,
+  '@context': 'https://schema.org', '@type': 'ItemList', name: c.h1,
   itemListElement: c.products.map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: new URL(url(`/product/${p.slug}/`), Astro.site).href, name: p.name })),
 };
 ---
@@ -19,7 +19,7 @@ const ld = {
   <div class="container-x">
     <Breadcrumbs items={[{ label: 'Каталог', href: '/catalog/' }, { label: c.title }]} />
     <header class="max-w-3xl pt-2 pb-8">
-      <h1 class="text-[1.75rem] leading-tight font-bold sm:text-4xl">{c.title}</h1>
+      <h1 class="text-[1.75rem] leading-tight font-bold sm:text-4xl">{c.h1}</h1>
       <p class="mt-3 text-[17px] text-ink-2">{c.description}</p>
     </header>
     {c.products.length === 0 ? <p class="rounded-[14px] bg-paper-2 p-6 text-ink-2">Зараз у цьому розділі немає моделей у продажу. Залиште заявку, і ми підкажемо, що є.</p> : c.series.length ? c.series.filter((s) => s.products.length).map((s) => (

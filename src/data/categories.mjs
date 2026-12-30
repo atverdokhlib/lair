@@ -1,4 +1,5 @@
 // Структура каталогу: розділи і серії. Товари в src/data/catalog.json: categories[розділ][серія або _all] = [товари].
+// h1 розділу чи серії: повна назва з брендом для заголовка сторінки і пошуку Google.
 // Поля серії: image, lead (опис), features (переваги), legacy (номер сторінки старого сайту WordPress).
 
 export const categories = [
@@ -6,18 +7,19 @@ export const categories = [
     slug: 'kondytsionery',
     noun: 'Кондиціонер',
     title: 'Кондиціонери',
+    h1: 'Інверторні кондиціонери LAir',
     short: 'Кондиціонери',
     image: '/img/p/lito-inverter.webp',
     seoTitle: 'Інверторні кондиціонери LAir: ціни і характеристики',
     description: 'Настінні інверторні спліт-системи LAir Master і Lito для приміщень до 70 м²: охолодження A++, обігрів до -15 °C, фреон R32. Ціни та характеристики.',
     series: [
       {
-        slug: 'master-inverter', title: 'Master Inverter', legacy: 3813, image: '/img/p/master-inverter.webp',
+        slug: 'master-inverter', title: 'Master Inverter', h1: 'Кондиціонери LAir Master Inverter', legacy: 3813, image: '/img/p/master-inverter.webp',
         lead: 'Інверторна спліт-система з прихованим LED-дисплеєм, іонізатором повітря і керуванням потоком у чотирьох напрямках.',
         features: ['Іонізатор повітря', 'Прихований LED-дисплей', 'Потік повітря 4D Air Delivery', 'Покриття теплообмінника Golden Fin', 'Обігрів до -15 °C', 'Захисна кришка на труби'],
       },
       {
-        slug: 'lito-inverter', title: 'Lito Inverter', legacy: 4527, image: '/img/p/lito-inverter.webp',
+        slug: 'lito-inverter', title: 'Lito Inverter', h1: 'Кондиціонери LAir Lito Inverter', legacy: 4527, image: '/img/p/lito-inverter.webp',
         lead: 'Інверторна спліт-система з білою панеллю Orion, модулем Wi-Fi, холодною плазмою і двома пультами в комплекті.',
         features: ['Модуль Wi-Fi', 'Два пульти керування', 'Холодна плазма', 'Потік повітря 4D Air Delivery', 'Покриття теплообмінника Golden Fin', 'Обігрів до -15 °C'],
       },
@@ -27,25 +29,26 @@ export const categories = [
     slug: 'kholodylni-ahrehaty',
     noun: 'Холодильний агрегат',
     title: 'Холодильні агрегати ECO-COOL',
+    h1: 'Холодильні агрегати LAir ECO-COOL',
     short: 'Холодильні агрегати',
     image: '/img/p/eco-cool-single.webp',
     seoTitle: 'Холодильні агрегати ECO-COOL для камер зберігання',
     description: 'Холодильні агрегати LAir ECO-COOL для камер зберігання овочів, фруктів, м\'яса, квітів і напоїв: від 9000 до 24000 BTU, робота надворі від -30 °C.',
     series: [
       {
-        slug: 'eco-cool-single', title: 'ECO-COOL Single', legacy: 3946, image: '/img/p/eco-cool-single.webp',
+        slug: 'eco-cool-single', title: 'ECO-COOL Single', h1: 'Холодильні агрегати LAir ECO-COOL Single', legacy: 3946, image: '/img/p/eco-cool-single.webp',
         lead: 'Спліт-система для холодильних камер з однопотоковим внутрішнім блоком з нержавіючої сталі та контролером Danfoss.',
         features: ['Внутрішній блок з нержавіючої сталі', 'Контролер Danfoss', 'Відтавання теном або природне', 'Сигналізація підвищення температури', 'Робота надворі від -30 °C', 'Захисна кришка на труби'],
         extra: 'Двигуни вентиляторів: діаметр 200 мм, одна фаза, 230 В, захист IP42, клас ізоляції B, вбудоване реле теплового захисту.',
       },
       {
-        slug: 'eco-cool-dd', title: 'ECO-COOL Dual Discharge', legacy: 4463, image: '/img/p/eco-cool-dd.webp',
+        slug: 'eco-cool-dd', title: 'ECO-COOL Dual Discharge', h1: 'Холодильні агрегати LAir ECO-COOL Dual Discharge', legacy: 4463, image: '/img/p/eco-cool-dd.webp',
         lead: 'Спліт-система для холодильних камер з двопотоковим внутрішнім блоком: рівномірно розподіляє повітря у два боки.',
         features: ['Двопотоковий внутрішній блок', 'Двошвидкісні вентилятори', 'Контролер Danfoss', 'Відтавання теном або природне', 'Сигналізація підвищення температури', 'Робота надворі від -30 °C'],
         extra: 'Двигуни вентиляторів: діаметр 315 мм, двошвидкісні, із зовнішнім ротором, одна фаза, 230 В, захист IP44, клас ізоляції F, вбудоване реле теплового захисту.',
       },
       {
-        slug: 'eco-cool-kkb', title: 'ККБ ECO-COOL', legacy: 4482, image: '/img/p/eco-cool-kkb.webp',
+        slug: 'eco-cool-kkb', title: 'ККБ ECO-COOL', h1: 'Компресорно-конденсаторні блоки LAir ECO-COOL', legacy: 4482, image: '/img/p/eco-cool-kkb.webp',
         lead: 'Компресорно-конденсаторний блок для власних холодильних систем: зовнішній блок окремо, без випарника.',
         features: ['Для індивідуальних холодильних систем', 'Роторний компресор', 'Фреон R410A', 'Робота надворі від -30 °C', 'Захисна кришка на труби'],
       },
@@ -55,6 +58,7 @@ export const categories = [
     slug: 'vyparnyky-kondensatu',
     noun: 'Випаровувач конденсату',
     title: 'Випаровувачі конденсату',
+    h1: 'Випаровувач конденсату для кондиціонера',
     short: 'Випаровувачі',
     image: '/img/p/lair-dis25v1.webp',
     seoTitle: 'Випаровувач конденсату для кондиціонера LAIR-DIS25V1',

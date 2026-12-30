@@ -6,7 +6,7 @@ import Breadcrumbs from '../../components/Breadcrumbs.astro';
 import ContactCta from '../../components/ContactCta.astro';
 import ProductCard from '../../components/ProductCard.astro';
 import { categories, byPrice } from '../../lib/catalog';
-import { SITE, url, isAccessory } from '../../lib/site';
+import { SITE, orgId, url, isAccessory } from '../../lib/site';
 import { ARTICLES_CANONICAL } from '../../data/config.mjs';
 
 export async function getStaticPaths() {
@@ -36,7 +36,7 @@ const picks = cat
   : [];
 const more = all.filter((x) => x.id !== entry.id).slice(0, 3);
 
-const org = { '@type': 'Organization', name: SITE.name, url: new URL(url('/'), Astro.site).href, logo: { '@type': 'ImageObject', url: new URL(url(SITE.logo), Astro.site).href } };
+const org = { '@type': 'Organization', '@id': orgId(Astro.site), name: SITE.name, url: new URL(url('/'), Astro.site).href, logo: { '@type': 'ImageObject', url: new URL(url(SITE.logo), Astro.site).href } };
 const ld = [
   {
     '@context': 'https://schema.org',
@@ -50,15 +50,6 @@ const ld = [
     mainEntityOfPage: canonical ?? pageUrl,
     author: org,
     publisher: org,
-  },
-  {
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Головна', item: new URL(url('/'), Astro.site).href },
-      { '@type': 'ListItem', position: 2, name: section.label, item: new URL(url(section.href), Astro.site).href },
-      { '@type': 'ListItem', position: 3, name: a.title },
-    ],
   },
 ];
 ---

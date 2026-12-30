@@ -2,7 +2,7 @@
 import '../styles/global.css';
 import Icon from '../components/Icon.astro';
 import Assistant from '../components/Assistant.astro';
-import { SITE, INDEXABLE, url, jsonLdSafe } from '../lib/site';
+import { SITE, INDEXABLE, orgId, url, jsonLdSafe } from '../lib/site';
 import { shownCategories as categories } from '../lib/catalog';
 
 interface Props {
@@ -37,6 +37,7 @@ const nav = [
 const org = {
   '@context': 'https://schema.org',
   '@type': SITE.schemaType,
+  '@id': orgId(Astro.site),
   name: SITE.name,
   url: new URL(url('/'), Astro.site).href,
   image: new URL(url(SITE.heroImage), Astro.site).href,
@@ -44,6 +45,10 @@ const org = {
   telephone: SITE.phones[0].tel,
   email: SITE.email,
   address: { '@type': 'PostalAddress', streetAddress: SITE.street, addressLocality: SITE.city, postalCode: SITE.postalCode, addressCountry: 'UA' },
+  contactPoint: [
+    { '@type': 'ContactPoint', contactType: 'sales', telephone: SITE.phones[0].tel, email: SITE.email, areaServed: 'UA', availableLanguage: 'uk' },
+    { '@type': 'ContactPoint', contactType: 'technical support', telephone: SITE.phones[0].tel, email: SITE.serviceEmail, areaServed: 'UA', availableLanguage: 'uk' },
+  ],
   brand: { '@type': 'Brand', name: SITE.brand },
   areaServed: SITE.areaServed,
   ...(SITE.social.length ? { sameAs: SITE.social.map((s) => s.url) } : {}),
@@ -58,7 +63,7 @@ const ld = [org, ...(Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : [])];
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
-    {(noindex || !INDEXABLE) && <meta name="robots" content="noindex, follow" />}
+    <meta name="robots" content={noindex || !INDEXABLE ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1'} />
     <meta name="theme-color" content="#ffffff" />
     <link rel="icon" type="image/png" href={url('/favicon.png')} />
     <link rel="apple-touch-icon" href={url('/apple-touch-icon.png')} />

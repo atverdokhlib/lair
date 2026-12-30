@@ -39,6 +39,7 @@ export const SITE = {
   logo: '/img/site/logo.png',
   logoSize: [390, 176],
   heroImage: '/img/site/hero.webp',
+  heroSmall: '/img/site/hero-720.webp',    // та сама картинка завширшки 720 px для телефонів
   placeholder: '/img/site/no-photo.svg',
 
   benefits: [

@@ -5,31 +5,40 @@ import ProductGrid from '../../../components/ProductGrid.astro';
 import CompareTable from '../../../components/CompareTable.astro';
 import ContactCta from '../../../components/ContactCta.astro';
 import Icon from '../../../components/Icon.astro';
-import { categories, type Category, type Series } from '../../../lib/catalog';
-import { url } from '../../../lib/site';
+import { categories, minPrice, type Category, type Series } from '../../../lib/catalog';
+import { fitTitle, url } from '../../../lib/site';
 
 export function getStaticPaths() {
   return categories.flatMap((c) => c.series.map((s) => ({ params: { category: c.slug, series: s.slug }, props: { c, s } })));
 }
 const { c, s } = Astro.props as { c: Category; s: Series };
 const pdf = s.products.find((p) => p.pdf)?.pdf;
-const kind = c.slug === 'kondytsionery' ? 'Кондиціонери LAir' : 'LAir';
+const ac = c.slug === 'kondytsionery';
+const seo = minPrice(s.products) > 0
+  ? fitTitle(`${s.h1}: ціни і характеристики`, `${s.h1}: ціни`, s.h1)
+  : fitTitle(`${s.h1}: характеристики`, s.h1);
 const ld = {
-  '@context': 'https://schema.org', '@type': 'ItemList', name: `LAir ${s.title}`,
+  '@context': 'https://schema.org', '@type': 'ItemList', name: s.h1,
   itemListElement: s.products.map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: new URL(url(`/product/${p.slug}/`), Astro.site).href, name: p.name })),
 };
 ---
-<Base title={`${kind} ${s.title}: характеристики, моделі`} description={`${s.lead} Порівняння моделей, характеристики, інструкція.`} image={s.image} jsonLd={ld}>
+<Base title={seo} description={`${s.lead} Порівняння моделей, характеристики, інструкція.`} image={s.image} jsonLd={ld}>
   <div class="container-x">
     <Breadcrumbs items={[{ label: 'Каталог', href: '/catalog/' }, { label: c.title, href: `/catalog/${c.slug}/` }, { label: s.title }]} />
     <header class="grid grid-cols-1 gap-6 pt-2 pb-10 lg:grid-cols-[1.3fr_1fr] lg:items-center lg:gap-12">
       <div>
-        <h1 class="text-[1.9rem] leading-tight font-bold sm:text-[2.75rem]">{s.title}</h1>
+        <h1 class="text-[1.9rem] leading-tight font-bold sm:text-[2.75rem]">{s.h1}</h1>
         <p class="mt-4 max-w-2xl text-[17px] leading-relaxed text-ink-2">{s.lead}</p>
         <ul class="mt-6 grid gap-x-6 gap-y-2.5 text-[15px] sm:grid-cols-2">{s.features.map((f) => <li class="flex gap-2"><Icon name="check" class="mt-0.5 h-5 w-5 shrink-0 text-cold" />{f}</li>)}</ul>
         {pdf && <a href={url(pdf)} target="_blank" rel="noopener" class="btn-ghost mt-7"><Icon name="doc" class="h-5 w-5" />Інструкція, PDF</a>}
+        <p class="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-[15px] font-medium text-cold">
+          {ac
+            ? <><a href={url('/pidbir/')} class="hover:underline">Підібрати за площею</a><a href={url('/kody-pomylok/')} class="hover:underline">Коди помилок {s.title}</a></>
+            : <a href={url('/calc/')} class="hover:underline">Розрахувати холодильну камеру</a>}
+          <a href={url('/warranty/')} class="hover:underline">Гарантія</a>
+        </p>
       </div>
-      <img src={url(s.image)} alt={`LAir ${s.title}`} width="800" height="800" fetchpriority="high" class="mx-auto aspect-square w-full max-w-[420px] object-contain" />
+      <img src={url(s.image)} alt={s.h1} width="800" height="800" fetchpriority="high" class="mx-auto aspect-square w-full max-w-[420px] object-contain" />
     </header>
     <h2 class="mb-5 text-2xl font-bold sm:text-3xl">Моделі та ціни</h2>
     {s.products.length === 0

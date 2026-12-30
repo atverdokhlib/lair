@@ -1,8 +1,17 @@
 ---
 import Page from '../layouts/Page.astro';
 import { dealers, phoneLabel } from '../data/dealers.mjs';
+import { fitTitle, url } from '../lib/site';
+const cities = [...new Set(dealers.map((d) => d.city))];
+const ld = {
+  '@context': 'https://schema.org', '@type': 'ItemList', name: 'Де купити кондиціонери LAir',
+  itemListElement: dealers.map((d, i) => ({ '@type': 'ListItem', position: i + 1, item: {
+    '@type': 'Store', name: d.name, telephone: d.phones[0], image: new URL(url('/img/site/logo.png'), Astro.site).href,
+    address: { '@type': 'PostalAddress', streetAddress: d.street, addressLocality: d.city, addressCountry: 'UA' },
+  } })),
+};
 ---
-<Page title="Де купити кондиціонери LAir: партнери в містах" h1="Де купити" crumb="Де купити" description="Де купити кондиціонери LAir: Львів, Мукачево, Ужгород, Вінниця. Адреси і телефони партнерів." lead="Зверніться до партнера у вашому місті або напишіть нам, якщо його немає в списку.">
+<Page jsonLd={ld} title={fitTitle(`Де купити кондиціонери LAir: ${cities.join(', ')}`, 'Де купити кондиціонери LAir: партнери в містах')} h1="Де купити кондиціонери LAir" crumb="Де купити" description={`Офіційні партнери LAir: ${cities.join(', ')}. Адреси, телефони і карта. Немає вашого міста: залиште заявку, підкажемо найближчого.`} lead="Зверніться до партнера у вашому місті або напишіть нам, якщо його немає в списку.">
   <ul class="grid gap-4 sm:grid-cols-2">
     {dealers.map((d) => (
       <li class="card p-5 sm:p-6">

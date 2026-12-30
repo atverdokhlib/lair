@@ -46,3 +46,10 @@ export function modelsLabel(n: number): string {
   const w = d === 1 && h !== 11 ? 'модель' : d >= 2 && d <= 4 && (h < 12 || h > 14) ? 'моделі' : 'моделей';
   return `${n} ${w}`;
 }
+
+/** Найдовший варіант заголовка, що вміщається в видачу Google (65 символів). Варіанти від найповнішого. */
+export function fitTitle(...variants: string[]): string {
+  return variants.find((v) => v.length <= 65) ?? variants[variants.length - 1];
+}
+/** Стала адреса організації в розмітці: усі сторінки посилаються на один об'єкт. */
+export const orgId = (site: URL | undefined) => `${new URL(url('/'), site).href}#org`;

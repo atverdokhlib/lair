@@ -36,9 +36,9 @@ export interface Product {
   cardSpecs: [string, string][];
 }
 export interface AboutBlock { p?: string; h?: string; li?: string[] }
-export interface Series { image: string; lead: string; features: string[]; extra?: string; api: string; slug: string; title: string; pdf?: string; products: Product[] }
+export interface Series { image: string; lead: string; features: string[]; extra?: string; api: string; slug: string; title: string; h1: string; pdf?: string; products: Product[] }
 export interface Category {
-  slug: string; noun: string; title: string; seoTitle: string; short: string; legacy: string; image: string; description: string;
+  slug: string; noun: string; title: string; h1: string; seoTitle: string; short: string; legacy: string; image: string; description: string;
   apiProducts: string | null; series: Series[]; products: Product[];
 }
 
@@ -104,11 +104,11 @@ export const categories: Category[] = CATS.map((c: any) => {
     all.push(p);
     return p;
   };
-  const series: Series[] = (c.series || []).map((s: any) => ({ ...s, api: s.api ?? '', image: s.image ?? c.image, lead: s.lead ?? '', features: s.features ?? [], products: (data[s.slug] || []).filter(isVisible).map((m: any) => build(m, s)) }));
+  const series: Series[] = (c.series || []).map((s: any) => ({ ...s, h1: s.h1 ?? s.title, api: s.api ?? '', image: s.image ?? c.image, lead: s.lead ?? '', features: s.features ?? [], products: (data[s.slug] || []).filter(isVisible).map((m: any) => build(m, s)) }));
   const flat: Product[] = c.series ? [] : (data._all || []).filter(isVisible).map((m: any) => build(m, null));
   const products = c.series ? series.flatMap((s) => s.products) : flat;
   return {
-    slug: c.slug, noun: c.noun, title: c.title, seoTitle: c.seoTitle ?? c.title, short: c.short, legacy: '', image: c.image, description: c.description,
+    slug: c.slug, noun: c.noun, title: c.title, h1: c.h1 ?? c.title, seoTitle: c.seoTitle ?? c.title, short: c.short, legacy: '', image: c.image, description: c.description,
     apiProducts: c.products ?? null, series, products,
   };
 });

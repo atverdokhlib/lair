@@ -26,7 +26,7 @@ export default defineConfig({
   base,
   trailingSlash: 'always',
   integrations: [sitemap({
-    filter: (page) => !page.includes('/404')
+    filter: (page) => !page.includes('/404') && !page.endsWith('/backcall/')
       // копії статей з canonical на інший сайт у sitemap не потрапляють
       && !(ARTICLES_CANONICAL && /\/articles\/[^/]+\/$/.test(page)),
     serialize(item) {
