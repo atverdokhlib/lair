@@ -1,0 +1,17 @@
+[Unit]
+Description=Сайт: збірка після збереження в адмінці
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=lair
+Group=lair
+EnvironmentFile=-/etc/lair.env
+Environment=HOME=/opt/lair
+Environment=DEPLOY_WAIT=1
+# "+" : від root, бо файл сигналу належить сервісу адмінки
+ExecStartPre=+/bin/rm -f /var/lib/lair-admin/rebuild/lair
+ExecStart=/opt/lair/src/deploy/deploy.sh --if-changed
+Nice=10
+TimeoutStartSec=30min

@@ -1,0 +1,17 @@
+---
+import Page from '../layouts/Page.astro';
+import MapEmbed from '../components/MapEmbed.astro';
+import { SITE, url } from '../lib/site';
+---
+<Page title={`Контакти LAir: ${SITE.city}, ${SITE.street}`} h1="Контакти" crumb="Контакти" description={`Контакти LAir: ${SITE.address}, телефон ${SITE.phones[0].label}, пошта ${SITE.email}. Продаж, сервіс, карта проїзду.`} cta={false}>
+  <div class="grid grid-cols-1 gap-8 lg:grid-cols-[400px_1fr] lg:gap-14">
+    <dl class="divide-y divide-line border-y border-line">
+      {SITE.phones.map((p) => <div class="py-5"><dt class="text-[14px] text-mute">{p.note}</dt><dd class="mt-1"><a href={`tel:${p.tel}`} class="mono text-2xl font-bold hover:text-cold">{p.label}</a></dd></div>)}
+      <div class="py-5"><dt class="text-[14px] text-mute">Продаж</dt><dd class="mt-1"><a href={`mailto:${SITE.email}`} class="text-lg font-medium text-cold">{SITE.email}</a></dd></div>
+      <div class="py-5"><dt class="text-[14px] text-mute">Сервіс</dt><dd class="mt-1"><a href={`mailto:${SITE.serviceEmail}`} class="text-lg font-medium text-cold">{SITE.serviceEmail}</a></dd></div>
+      <div class="py-5"><dt class="text-[14px] text-mute">Адреса</dt><dd class="mt-1">{SITE.address}, {SITE.postalCode}<br /><a href={SITE.mapLink} target="_blank" rel="noopener" class="font-medium text-cold underline underline-offset-4">Прокласти маршрут</a></dd></div>
+      <div class="py-5"><a href={url('/backcall/')} class="btn-primary w-full">Залишити заявку</a></div>
+    </dl>
+    <MapEmbed />
+  </div>
+</Page>

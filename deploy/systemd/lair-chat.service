@@ -1,0 +1,30 @@
+[Unit]
+Description=Сайт: AI-помічник (Claude API)
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=lair
+Group=lair
+# Файл читає systemd від root, тому він може мати права 600 root:root
+EnvironmentFile=/etc/lair-chat.env
+Environment=NODE_ENV=production
+# Довідник із зібраного сайту: оновлюється разом із цінами після кожної збірки
+Environment=CONTEXT_FILE=/var/www/lair/current/assistant-context.txt
+WorkingDirectory=/opt/lair/chat
+ExecStart=/usr/bin/env node /opt/lair/chat/server.mjs
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+MemoryMax=250M
+
+[Install]
+WantedBy=multi-user.target

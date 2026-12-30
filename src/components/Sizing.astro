@@ -1,0 +1,56 @@
+---
+// Підбір потужності за приміщенням. Формула: src/lib/advise.mjs.
+import { categories } from '../lib/catalog';
+import { url, priceLabel } from '../lib/site';
+const models = categories.find((c) => c.slug === 'kondytsionery')!.products.map((p) => ({ size: p.size, name: p.name, href: url(`/product/${p.slug}/`), price: priceLabel(p.price) }));
+---
+<div class="grid grid-cols-1 overflow-hidden rounded-[20px] border border-line lg:grid-cols-[1.2fr_1fr]" data-sizing data-models={JSON.stringify(models)}>
+  <form class="grid content-start gap-5 p-5 sm:grid-cols-2 sm:p-8" onsubmit="return false">
+    <div class="sm:col-span-2">
+      <label class="label flex justify-between" for="sz-area"><span>Площа кімнати</span><output data-area class="font-bold text-ink">20 м²</output></label>
+      <input id="sz-area" name="area" type="range" min="8" max="90" value="20" class="h-8 w-full accent-cold" />
+    </div>
+    <div><label class="label" for="sz-h">Висота стелі</label><select id="sz-h" name="height" class="input"><option value="2.7">до 2,7 м</option><option value="3">3 м</option><option value="3.5">3,5 м</option><option value="4">4 м</option></select></div>
+    <div><label class="label" for="sz-people">Скільки людей зазвичай</label><select id="sz-people" name="people" class="input"><option value="2">1-2</option><option value="4">3-4</option><option value="6">5-6</option><option value="10">до 10</option></select></div>
+    <div><label class="label" for="sz-dev">Комп'ютери, плита, інша техніка</label><select id="sz-dev" name="devices" class="input"><option value="0">немає або мало</option><option value="1">1 прилад</option><option value="2">2 прилади</option><option value="4">3-4 прилади</option></select></div>
+    <label class="flex min-h-12 cursor-pointer items-center gap-3 self-end text-[15px]"><input type="checkbox" name="sunny" class="h-5 w-5 accent-cold" />Сонячна сторона або великі вікна</label>
+  </form>
+  <div class="bg-cold-50 p-5 sm:p-8" aria-live="polite">
+    <p class="text-[14px] text-ink-2">Потрібно приблизно</p>
+    <p class="text-[2.4rem] leading-tight font-bold text-ink" data-kw></p>
+    <p class="mt-1 font-semibold text-ink" data-size></p>
+    <ul class="mt-4 space-y-2" data-list></ul>
+    <p class="mt-4 text-[13px] text-mute">Це орієнтир: 100 Вт на 1 м² плюс поправки. Точну модель підтвердить менеджер.</p>
+  </div>
+</div>
+<script>
+  import { needKw, pickSize } from '../lib/advise.mjs';
+  document.querySelectorAll<HTMLElement>('[data-sizing]').forEach((root) => {
+    const form = root.querySelector('form')!;
+    const models = JSON.parse(root.dataset.models!) as { size: string; name: string; href: string; price: string }[];
+    const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
+    const update = () => {
+      const f = new FormData(form);
+      const n = (k: string) => Number(f.get(k));
+      const kw = needKw({ area: n('area'), height: n('height'), people: n('people'), devices: n('devices'), sunny: f.has('sunny') });
+      const size = pickSize(kw);
+      $('[data-area]').textContent = `${n('area')} м²`;
+      $('[data-kw]').textContent = `${kw.toFixed(1).replace('.', ',')} кВт`;
+      $('[data-size]').textContent = size ? `Підійде типорозмір ${size.size}` : 'Одного настінного блока замало: потрібні два або індивідуальний розрахунок';
+      $('[data-list]').replaceChildren(...models.filter((m) => m.size === size?.size).map((m) => {
+        const li = document.createElement('li');
+        const a = document.createElement('a');
+        a.href = m.href;
+        a.className = 'flex flex-wrap items-baseline justify-between gap-x-3 rounded-[10px] bg-white px-4 py-3 text-[15px] font-semibold text-cold hover:underline';
+        const price = document.createElement('span');
+        price.className = 'text-ink';
+        price.textContent = m.price;
+        a.append(m.name, price);
+        li.append(a);
+        return li;
+      }));
+    };
+    form.addEventListener('input', update);
+    update();
+  });
+</script>

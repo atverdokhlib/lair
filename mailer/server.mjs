@@ -1,0 +1,201 @@
+// Поштовий сервіс сайту: приймає заявки з форм (замовлення, зворотний дзвінок)
+// і надсилає їх листом через SMTP. Слухає лише 127.0.0.1, ззовні до нього веде nginx (/api/mail/).
+//
+// Налаштування в оточенні (на VPS: /etc/lair-mail.env, див. deploy/mail.env.example):
+//   SMTP_HOST, SMTP_PORT (465 або 587), SMTP_SECURE (true для 465), SMTP_USER, SMTP_PASS,
+//   MAIL_FROM, MAIL_TO (кілька адрес через кому), SITE_URL, ALLOWED_ORIGINS, SITE_LABEL, PORT
+//   ORDERS_FILE  журнал заявок (JSONL) для адмінки; systemd задає /var/lib/<сайт>-mailer/orders.jsonl
+import http from 'node:http';
+import { readFileSync, statSync } from 'node:fs';
+import { appendFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import nodemailer from 'nodemailer';
+import { validate, compose, rateLimiter, SITE_TAG } from './lib.mjs';
+
+const labelOf = (label, d) => label || (d.message || '').match(SITE_TAG)?.[0] || '';
+
+const MAX_BODY = 32 * 1024;
+
+export function loadConfig(env = process.env) {
+  const site = (env.SITE_URL || 'https://lair.com.ua').replace(/\/$/, '');
+  const origins = new Set();
+  const addOrigin = (u) => { try { origins.add(new URL(u).origin); } catch { /* пропускаємо */ } };
+  addOrigin(site);
+  try { const u = new URL(site); if (!u.hostname.startsWith('www.')) addOrigin(`${u.protocol}//www.${u.host}`); } catch { /* */ }
+  (env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean).forEach(addOrigin);
+  const port = Number(env.SMTP_PORT || 465);
+  return {
+    port: Number(env.PORT || 8787),
+    host: env.HOST || '127.0.0.1',
+    site,
+    origins,
+    label: env.SITE_LABEL || '',
+    from: env.MAIL_FROM || env.SMTP_USER || '',
+    to: env.MAIL_TO || '',
+    smtp: {
+      host: env.SMTP_HOST || '',
+      port,
+      secure: env.SMTP_SECURE ? env.SMTP_SECURE === 'true' : port === 465,
+      auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASS || '' } : undefined,
+      // Без перевірки сертифіката лише якщо явно попросили (самопідписаний сертифікат на своєму сервері)
+      tls: env.SMTP_TLS_INSECURE === 'true' ? { rejectUnauthorized: false } : undefined,
+      connectionTimeout: 15_000,
+      greetingTimeout: 15_000,
+      socketTimeout: 30_000,
+    },
+    rate: { max: Number(env.RATE_MAX || 5), maxTotal: Number(env.RATE_MAX_TOTAL || 60) },
+    // prices.json зібраного сайту: звірка цін у листі (systemd задає шлях до /var/www/.../current/prices.json)
+    pricesFile: env.PRICES_FILE || '',
+    ordersFile: env.ORDERS_FILE || '',
+  };
+}
+
+/**
+ * Дописує заявку в журнал (один JSON на рядок). Журнал читає адмінка (вкладка «Замовлення»),
+ * тож заявка не губиться, навіть якщо лист не дійшов. Помилка запису не зриває відправку.
+ */
+export async function logOrder(file, kind, d, { label = '', mail = 'sent', subject = '' } = {}) {
+  if (!file) return;
+  const total = kind === 'order' ? d.items.reduce((s, i) => s + i.price * i.qty, 0) : 0;
+  const rec = {
+    id: kind === 'order' ? `${d.orderId}-${randomUUID().slice(0, 4)}` : randomUUID().slice(0, 13),
+    at: new Date().toISOString(), kind, label, subject, mail,
+    orderId: d.orderId || '', name: d.name, phone: d.phone, email: d.email || '', message: d.message || '',
+    ...(kind === 'order' ? { items: d.items, total } : {}),
+  };
+  try {
+    await appendFile(file, JSON.stringify(rec) + '\n', { mode: 0o640 });
+  } catch (e) {
+    console.error(`orders log: ${e?.code || e?.message || e}`);
+  }
+}
+
+/** Читає prices.json, перечитує лише після зміни файлу (нова збірка сайту). Без файлу звірки немає. */
+export function pricesLoader(file) {
+  let cache = null, mtime = 0;
+  return function load() {
+    if (!file) return null;
+    try {
+      const m = statSync(file).mtimeMs;
+      if (m !== mtime) { cache = JSON.parse(readFileSync(file, 'utf8')); mtime = m; }
+      return cache;
+    } catch (e) {
+      console.error(`prices: ${e?.code || e?.message || e}`);
+      return null;
+    }
+  };
+}
+
+export function isConfigured(c) {
+  return Boolean(c.smtp.host && c.from && c.to);
+}
+
+export function createServer(c = loadConfig(), transport = isConfigured(c) ? nodemailer.createTransport(c.smtp) : null) {
+  const allow = rateLimiter(c.rate);
+  const prices = pricesLoader(c.pricesFile);
+
+  return http.createServer(async (req, res) => {
+    const origin = req.headers.origin;
+    const send = (status, body) => {
+      const h = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', Vary: 'Origin' };
+      if (origin && c.origins.has(origin)) h['Access-Control-Allow-Origin'] = origin;
+      res.writeHead(status, h);
+      res.end(JSON.stringify(body));
+    };
+
+    const url = new URL(req.url || '/', 'http://localhost');
+    const path = url.pathname.replace(/\/+$/, '');
+
+    if (path === '/api/mail/health' && req.method === 'GET') {
+      return send(200, { ok: true, configured: Boolean(transport) });
+    }
+    const m = path.match(/^\/api\/mail\/(order|backcall)$/);
+    if (!m) return send(404, { success: false, error: 'not_found' });
+
+    if (req.method === 'OPTIONS') {
+      if (!origin || !c.origins.has(origin)) return send(403, { success: false, error: 'origin' });
+      res.writeHead(204, {
+        'Access-Control-Allow-Origin': origin,
+        'Access-Control-Allow-Methods': 'POST',
+        'Access-Control-Allow-Headers': 'Content-Type',
+        'Access-Control-Max-Age': '86400',
+        Vary: 'Origin',
+      });
+      return res.end();
+    }
+    if (req.method !== 'POST') return send(405, { success: false, error: 'method' });
+    // Браузер завжди додає Origin до POST через fetch; заявки з чужих сайтів відхиляємо
+    if (!origin || !c.origins.has(origin)) return send(403, { success: false, error: 'origin' });
+    if (!String(req.headers['content-type'] || '').startsWith('application/json')) return send(415, { success: false, error: 'content_type' });
+    if (!transport) return send(503, { success: false, error: 'not_configured' });
+
+    let raw = '';
+    let size = 0;
+    try {
+      for await (const chunk of req) {
+        size += chunk.length;
+        if (size > MAX_BODY) return send(413, { success: false, error: 'too_large' });
+        raw += chunk;
+      }
+    } catch { return send(400, { success: false, error: 'bad_body' }); }
+
+    let body;
+    try { body = JSON.parse(raw); } catch { return send(400, { success: false, error: 'bad_json' }); }
+
+    const kind = m[1];
+    const v = validate(kind, body);
+    if (!v.ok) return send(v.status, { success: false, error: v.error });
+
+    // IP відвідувача передає nginx (з урахуванням Cloudflare)
+    const ip = String(req.headers['x-real-ip'] || req.socket.remoteAddress || '');
+    if (!allow(ip)) return send(429, { success: false, error: 'rate_limited' });
+
+    const { subject, text } = compose(kind, v.data, { label: c.label, site: c.site, prices: prices() });
+    try {
+      await transport.sendMail({
+        from: c.from,
+        to: c.to,
+        subject,
+        text,
+        replyTo: v.data.email || undefined,
+      });
+      console.log(`sent ${kind}${v.data.orderId ? ' ' + v.data.orderId : ''}`);
+      await logOrder(c.ordersFile, kind, v.data, { label: labelOf(c.label, v.data), subject });
+      return send(200, { success: true });
+    } catch (e) {
+      console.error(`smtp error (${kind}): ${e?.code || ''} ${e?.message || e}`);
+      await logOrder(c.ordersFile, kind, v.data, { label: labelOf(c.label, v.data), subject, mail: 'error' });
+      return send(502, { success: false, error: 'smtp' });
+    }
+  });
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const c = loadConfig();
+  // node server.mjs --check        перевірити з'єднання і логін SMTP
+  // node server.mjs --test-mail    надіслати пробний лист на MAIL_TO
+  const arg = process.argv[2];
+  if (arg === '--check' || arg === '--test-mail') {
+    if (!isConfigured(c)) { console.error('Не задано SMTP_HOST, MAIL_FROM або MAIL_TO'); process.exit(1); }
+    const t = nodemailer.createTransport(c.smtp);
+    try {
+      await t.verify();
+      console.log(`SMTP OK: ${c.smtp.host}:${c.smtp.port}`);
+      if (arg === '--test-mail') {
+        await t.sendMail({ from: c.from, to: c.to, subject: `${c.label ? c.label + ' ' : ''}Пробний лист з сайту`, text: `Пошта сайту ${c.site} працює.\n` });
+        console.log(`Пробний лист надіслано на ${c.to}`);
+      }
+      process.exit(0);
+    } catch (e) {
+      console.error(`SMTP помилка: ${e?.code || ''} ${e?.message || e}`);
+      process.exit(1);
+    }
+  }
+  if (!isConfigured(c)) console.warn('SMTP не налаштовано (SMTP_HOST, MAIL_FROM, MAIL_TO): заявки отримають 503.');
+  const server = createServer(c);
+  server.requestTimeout = 20_000;
+  server.listen(c.port, c.host, () => console.log(`mailer слухає ${c.host}:${c.port}, отримувачі: ${c.to || '-'}`));
+  const stop = () => server.close(() => process.exit(0));
+  process.on('SIGTERM', stop);
+  process.on('SIGINT', stop);
+}

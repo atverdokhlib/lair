@@ -1,0 +1,14 @@
+[Unit]
+Description=Сайт: повна збірка сайту
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=lair
+Group=lair
+EnvironmentFile=-/etc/lair.env
+Environment=HOME=/opt/lair
+ExecStart=/opt/lair/src/deploy/deploy.sh
+Nice=10
+TimeoutStartSec=20min

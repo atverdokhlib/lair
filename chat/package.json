@@ -1,0 +1,10 @@
+{
+  "name": "lair-chat",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "description": "AI-помічник сайту LAir: Claude API, відповіді лише з даних каталогу",
+  "engines": { "node": ">=22.23.4" },
+  "scripts": { "start": "node server.mjs", "test": "node --test test/*.test.mjs" },
+  "dependencies": { "@anthropic-ai/sdk": "^1.25.0" }
+}

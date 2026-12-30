@@ -1,0 +1,239 @@
+---
+import '../styles/global.css';
+import Icon from '../components/Icon.astro';
+import Assistant from '../components/Assistant.astro';
+import { SITE, INDEXABLE, url, jsonLdSafe } from '../lib/site';
+import { categories } from '../lib/catalog';
+
+interface Props {
+  title: string;
+  description?: string;
+  image?: string;
+  ogType?: string;
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+  noindex?: boolean;
+  /** Інша canonical-адреса (повний URL), наприклад для статей на другому сайті. */
+  canonical?: string;
+}
+const { canonical: canonicalProp, title, description = SITE.description, image = SITE.heroImage, jsonLd, noindex = false, ogType = 'website' } = Astro.props;
+// Назву магазину додаємо, лише якщо заголовок вміщається в ~65 символів (далі Google обрізає)
+const suffix = ` | ${SITE.name}`;
+const fullTitle = title.includes(SITE.name) || title.length + suffix.length > 65 ? title : `${title}${suffix}`;
+const canonical = canonicalProp ?? new URL(Astro.url.pathname, Astro.site).href;
+// Прев'ю для соцмереж: JPG 1200x630 генерує scripts/og-images.mjs з цього ж зображення
+const ogKey = image.replace(/^\/img\//, '').replace(/\.\w+$/, '').replace(/\//g, '__');
+const ogImage = new URL(url(`/og/${ogKey}.jpg`), Astro.site).href;
+
+const nav = [
+  { href: '/pidbir/', label: 'Підбір за площею' },
+  { href: '/warranty/', label: 'Гарантія і сервіс' },
+  { href: '/kody-pomylok/', label: 'Коди помилок' },
+  { href: '/de-kupyty/', label: 'Де купити' },
+  { href: '/about/', label: 'Про нас' },
+  { href: '/articles/', label: 'Статті' },
+  { href: '/contacts/', label: 'Контакти' },
+];
+const org = {
+  '@context': 'https://schema.org',
+  '@type': SITE.schemaType,
+  name: SITE.name,
+  url: new URL(url('/'), Astro.site).href,
+  image: new URL(url(SITE.heroImage), Astro.site).href,
+  logo: new URL(url(SITE.logo), Astro.site).href,
+  telephone: SITE.phones[0].tel,
+  email: SITE.email,
+  address: { '@type': 'PostalAddress', streetAddress: SITE.street, addressLocality: SITE.city, postalCode: SITE.postalCode, addressCountry: 'UA' },
+  brand: { '@type': 'Brand', name: SITE.brand },
+  areaServed: SITE.areaServed,
+  ...(SITE.social.length ? { sameAs: SITE.social.map((s) => s.url) } : {}),
+};
+const ld = [org, ...(Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : [])];
+---
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {(noindex || !INDEXABLE) && <meta name="robots" content="noindex, follow" />}
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" type="image/png" href={url('/favicon.png')} />
+    <link rel="apple-touch-icon" href={url('/apple-touch-icon.png')} />
+    <link rel="manifest" href={url('/manifest.webmanifest')} />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:locale" content="uk_UA" />
+    <meta property="og:site_name" content={SITE.name} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={fullTitle} />
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="sitemap" href={url('/sitemap-index.xml')} />
+    <link rel="alternate" type="application/rss+xml" title="Поради і статті" href={url('/articles/rss.xml')} />
+    {ld.map((o) => <script type="application/ld+json" set:html={jsonLdSafe(o)} />)}
+    {SITE.gaId && <script is:inline async src={`https://www.googletagmanager.com/gtag/js?id=${SITE.gaId}`}></script>}
+    {SITE.gaId && <script is:inline define:vars={{ gaId: SITE.gaId }}>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', gaId);
+    </script>}
+    <script is:inline define:vars={{ base: import.meta.env.BASE_URL, mail: SITE.mail, chat: SITE.chat, phone: SITE.phones[0].label, email: SITE.email }}>
+      window.LAIR = { base: base.replace(/\/$/, ''), mail, chat, phone, email };
+    </script>
+  </head>
+  <body class="flex min-h-dvh flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
+    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-white focus:px-4 focus:py-2">Перейти до змісту</a>
+
+    <div class="hidden border-b border-line bg-paper-2 text-[13px] text-ink-2 lg:block">
+      <div class="container-x flex h-10 items-center gap-6">
+        <span class="flex items-center gap-1.5"><Icon name="pin" class="h-4 w-4 text-cold" />{SITE.address}</span>
+        <a href={`mailto:${SITE.email}`} class="flex items-center gap-1.5 hover:text-cold"><Icon name="mail" class="h-4 w-4 text-cold" />{SITE.email}</a>
+        <nav class="ml-auto flex items-center gap-5" aria-label="Інформація">
+          {nav.map((n) => <a href={url(n.href)} class="hover:text-cold">{n.label}</a>)}
+        </nav>
+      </div>
+    </div>
+
+    <header class="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/90">
+      <div class="container-x flex h-16 items-center gap-3 lg:h-[76px] lg:gap-6">
+        <button type="button" class="-ml-2 p-2 text-ink lg:hidden" data-menu-open aria-label="Відкрити меню" aria-controls="mobile-menu" aria-expanded="false">
+          <Icon name="menu" class="h-6 w-6" />
+        </button>
+        <a href={url('/')} class="flex shrink-0 items-center gap-3" aria-label={`${SITE.name}, на головну`}>
+          <img src={url(SITE.logo)} alt={SITE.name} width={SITE.logoSize[0]} height={SITE.logoSize[1]} class="h-9 w-auto lg:h-11" />
+        </a>
+        <a href={url('/catalog/')} class="btn-primary hidden !min-h-11 lg:inline-flex"><Icon name="grid" class="h-5 w-5" />Каталог</a>
+        <form data-search role="search" class="relative hidden flex-1 lg:block">
+            <label class="sr-only" for="q-d">Пошук</label>
+            <input id="q-d" type="search" autocomplete="off" placeholder={SITE.searchPlaceholder} class="h-11 w-full rounded-[10px] border border-line bg-paper-2 pr-4 pl-10 text-[15px] placeholder:text-mute focus:border-cold focus:bg-white focus:outline-none" />
+            <svg class="pointer-events-none absolute top-1/2 left-3 h-5 w-5 -translate-y-1/2 text-mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <div data-search-results hidden class="absolute inset-x-0 top-full z-50 mt-2 max-h-[70vh] overflow-y-auto rounded-[12px] border border-line bg-white py-1 shadow-xl"></div>
+          </form>
+        <div class="ml-auto flex items-center gap-1 lg:ml-0 lg:gap-4">
+          <div class="hidden text-right leading-tight sm:block">
+            <a href={`tel:${SITE.phones[0].tel}`} class="mono block text-[16px] font-bold text-ink hover:text-cold">{SITE.phones[0].label}</a>
+            <a href={url('/backcall/')} class="text-[12px] font-medium text-cold hover:underline">Передзвоніть мені</a>
+          </div>
+          <a href={`tel:${SITE.phones[0].tel}`} class="rounded-[10px] p-2.5 text-cold hover:bg-paper-2 sm:hidden" aria-label={`Зателефонувати ${SITE.phones[0].label}`}><Icon name="phone" class="h-6 w-6" /></a>
+          <a href={url('/backcall/')} class="btn-primary hidden !min-h-11 lg:inline-flex">Залишити заявку</a>
+        </div>
+      </div>
+      <nav class="hidden border-t border-line lg:block" aria-label="Каталог">
+        <div class="container-x flex h-11 items-center gap-7 text-[15px] font-medium">
+          {categories.flatMap((c) => c.series.length ? c.series.map((s) => ({ href: `/catalog/${c.slug}/${s.slug}/`, label: s.title })) : [{ href: `/catalog/${c.slug}/`, label: c.noun }]).map((n) => {
+            const active = Astro.url.pathname.includes(n.href);
+            return <a href={url(n.href)} aria-current={active ? 'page' : undefined} class:list={['py-2.5 hover:text-cold', active ? 'text-cold' : 'text-ink-2']}>{n.label}</a>;
+          })}
+        </div>
+      </nav>
+      <div class="container-x pb-3 lg:hidden">
+        <form data-search role="search" class="relative block">
+            <label class="sr-only" for="q-m">Пошук</label>
+            <input id="q-m" type="search" autocomplete="off" placeholder={SITE.searchPlaceholder} class="h-11 w-full rounded-[10px] border border-line bg-paper-2 pr-4 pl-10 text-[15px] placeholder:text-mute focus:border-cold focus:bg-white focus:outline-none" />
+            <svg class="pointer-events-none absolute top-1/2 left-3 h-5 w-5 -translate-y-1/2 text-mute" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <div data-search-results hidden class="absolute inset-x-0 top-full z-50 mt-2 max-h-[70vh] overflow-y-auto rounded-[12px] border border-line bg-white py-1 shadow-xl"></div>
+          </form>
+      </div>
+    </header>
+
+    <div id="mobile-menu" class="fixed inset-0 z-50 hidden lg:hidden" role="dialog" aria-modal="true" aria-label="Меню">
+      <div class="absolute inset-0 bg-ink/40" data-menu-close></div>
+      <div class="absolute inset-y-0 left-0 flex w-[88%] max-w-sm flex-col overflow-y-auto bg-white">
+        <div class="flex h-16 items-center justify-between border-b border-line px-4">
+          <img src={url(SITE.logo)} alt={SITE.name} width={SITE.logoSize[0]} height={SITE.logoSize[1]} class="h-8 w-auto" />
+          <button type="button" class="p-2" data-menu-close aria-label="Закрити меню"><Icon name="close" class="h-6 w-6" /></button>
+        </div>
+        <div class="px-4 py-4">
+          <p class="mb-2 text-[12px] font-semibold tracking-wide text-mute uppercase">Каталог</p>
+          <ul>
+            {categories.map((c) => (
+              <li><a href={url(`/catalog/${c.slug}/`)} class="flex items-center gap-3 rounded-[10px] px-2 py-2 text-[15px] text-ink hover:bg-paper-2"><img src={url(c.image)} alt="" class="h-10 w-10 rounded-md object-contain" loading="lazy" /><span class="flex-1">{c.title}</span><span class="text-xs text-mute">{c.products.length}</span></a></li>
+            ))}
+          </ul>
+          <p class="mt-6 mb-2 text-[12px] font-semibold tracking-wide text-mute uppercase">Покупцям</p>
+          <ul>
+            {nav.map((n) => <li><a href={url(n.href)} class="block rounded-[10px] px-2 py-2.5 text-[15px] text-ink hover:bg-paper-2">{n.label}</a></li>)}
+            <li><a href={url('/backcall/')} class="block rounded-[10px] px-2 py-2.5 text-[15px] text-ink hover:bg-paper-2">Залишити заявку</a></li>
+          </ul>
+        </div>
+        <div class="mt-auto border-t border-line bg-paper-2 p-4">
+          {SITE.phones.map((p) => <a href={`tel:${p.tel}`} class="mono block py-1 text-[16px] font-semibold text-ink">{p.label}</a>)}
+          <p class="mt-2 text-sm text-mute">{SITE.address}<br />{SITE.email}</p>
+        </div>
+      </div>
+    </div>
+
+    <main id="main" class="flex-1">
+      <slot />
+    </main>
+
+    <section class="mt-20 border-t border-line bg-paper-2">
+      <div class="container-x grid grid-cols-2 gap-6 py-8 lg:grid-cols-4">
+        {SITE.benefits.map((b) => (
+          <div class="flex items-start gap-3">
+            <Icon name={b.icon} class="mt-0.5 h-7 w-7 shrink-0 text-cold" />
+            <div><p class="text-[15px] font-semibold text-ink">{b.title}</p><p class="text-[13px] text-mute">{b.text}</p></div>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <footer class="bg-brand-900 text-[#c6cfca]">
+      <div class="container-x grid grid-cols-1 gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
+        <div>
+          <img src={url(SITE.logo)} alt={SITE.name} width={SITE.logoSize[0]} height={SITE.logoSize[1]} class="h-12 w-auto rounded-md bg-white p-1.5" loading="lazy" />
+          <p class="mt-4 text-[14px] leading-relaxed">{SITE.about}</p>
+          {SITE.social.map((s) => <a href={s.url} target="_blank" rel="noopener" class="mt-4 mr-2 inline-flex items-center gap-2 rounded-[10px] bg-white/10 px-3 py-2 text-sm text-white hover:bg-white/20">{s.icon && <Icon name={s.icon} class="h-4 w-4" />}{s.label}</a>)}
+        </div>
+        <div>
+          <p class="mb-3 font-semibold text-white">Каталог</p>
+          <ul class="space-y-2 text-[14px]">{categories.map((c) => <li><a href={url(`/catalog/${c.slug}/`)} class="hover:text-white">{c.title}</a></li>)}</ul>
+        </div>
+        <div>
+          <p class="mb-3 font-semibold text-white">Покупцям</p>
+          <ul class="space-y-2 text-[14px]">
+            {nav.map((n) => <li><a href={url(n.href)} class="hover:text-white">{n.label}</a></li>)}
+            <li><a href={url('/backcall/')} class="hover:text-white">Залишити заявку</a></li>
+            <li><a href={url('/calc/')} class="hover:text-white">Калькулятор холодильної камери</a></li>
+          </ul>
+        </div>
+        <div>
+          <p class="mb-3 font-semibold text-white">Контакти</p>
+          {SITE.phones.map((p) => <a href={`tel:${p.tel}`} class="mono block py-0.5 text-[17px] font-semibold text-white hover:underline">{p.label}</a>)}
+          <p class="mt-3 text-[14px] leading-relaxed">{SITE.address}<br />{SITE.email}</p>
+          <a href={url('/backcall/')} class="btn-accent mt-4 !min-h-11">Залишити заявку</a>
+        </div>
+      </div>
+      <div class="border-t border-white/10">
+        <div class="container-x flex flex-col gap-2 py-5 text-[12px] text-[#a3ada8] sm:flex-row sm:justify-between">
+          <span>© {new Date().getFullYear()} {SITE.name}. Кліматична техніка</span>
+          <span>Ціни в гривнях, не є публічною офертою. Наявність уточнюйте в менеджера</span>
+        </div>
+      </div>
+    </footer>
+
+    <nav class="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 gap-2 border-t border-line bg-white px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] lg:hidden" aria-label="Швидкі дії">
+      <a href={url('/catalog/')} class="flex h-12 items-center justify-center gap-1.5 rounded-[10px] bg-paper-2 text-[13px] font-semibold text-ink"><Icon name="grid" class="h-5 w-5" />Каталог</a>
+      <a href={`tel:${SITE.phones[0].tel}`} class="flex h-12 items-center justify-center gap-1.5 rounded-[10px] bg-brand-500 text-[13px] font-semibold text-ink"><Icon name="phone" class="h-5 w-5" />Дзвінок</a>
+      <button type="button" data-assistant-open class="flex h-12 items-center justify-center gap-1.5 rounded-[10px] bg-paper-2 text-[13px] font-semibold text-ink"><Icon name="chat" class="h-5 w-5" />Помічник</button>
+    </nav>
+
+    <Assistant />
+
+    <div id="toast" class="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex justify-center px-4 lg:bottom-8" aria-live="polite"></div>
+
+    <script>
+      import { initMenu } from '../scripts/menu';
+      import { initSearch } from '../scripts/search';
+      initMenu();
+      initSearch();
+    </script>
+  </body>
+</html>

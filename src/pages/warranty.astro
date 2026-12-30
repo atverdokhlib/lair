@@ -1,0 +1,47 @@
+---
+import Page from '../layouts/Page.astro';
+import { SITE, WARRANTY, url } from '../lib/site';
+import { categories } from '../lib/catalog';
+const w = WARRANTY as Record<string, string>;
+---
+<Page title="Гарантія і сервіс кондиціонерів LAir" h1="Гарантія і сервіс" crumb="Гарантія і сервіс" description="Гарантія на кондиціонери LAir 2 роки, на холодильні агрегати і випаровувачі 1 рік. Умови, винятки, сервісний центр у Львові." cta={false}>
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-[1.4fr_1fr]">
+    <dl class="grid grid-cols-1 gap-px overflow-hidden rounded-[20px] border border-line bg-line sm:grid-cols-3">
+      {categories.map((c) => <div class="flex flex-col-reverse justify-end bg-white p-5 sm:p-6"><dt class="mt-1 text-[15px] text-ink-2">{c.title}</dt><dd class="text-3xl font-bold text-cold">{w[c.slug]}</dd></div>)}
+    </dl>
+    <div class="rounded-[20px] bg-brand-900 p-6 text-white">
+      <h2 class="font-semibold !text-white">Сервісний центр</h2>
+      <a href={`tel:${SITE.phones[0].tel}`} class="mono mt-2 block text-2xl font-bold">{SITE.phones[0].label}</a>
+      <p class="mt-2 text-[15px] text-white/80">{SITE.address}<br /><a href={`mailto:${SITE.serviceEmail}`} class="underline underline-offset-4">{SITE.serviceEmail}</a></p>
+      <a href={url('/backcall/?topic=service')} rel="nofollow" class="btn-accent mt-5 w-full">Викликати сервіс</a>
+    </div>
+  </div>
+  <article class="prose-ch mt-12 max-w-3xl">
+    <h2>Щоб гарантія діяла</h2>
+    <ul>
+      <li>Зберігайте гарантійний талон увесь строк експлуатації. У ньому мають бути модель, серійний номер, гарантійний строк, дата продажу і дата монтажу.</li>
+      <li>Дотримуйтеся вимог до монтажу і правил з інструкції.</li>
+      <li>Раз на рік проходьте сервісне обслуговування. Майстер ставить відмітку в талоні, без неї гарантія не діє.</li>
+    </ul>
+    <h2>Коли у гарантійному ремонті можуть відмовити</h2>
+    <ul>
+      <li>порушено гарантійні пломби;</li>
+      <li>є механічні або інші пошкодження через дії покупця чи третіх осіб;</li>
+      <li>порушено правила експлуатації;</li>
+      <li>блок розкривали, ремонтували або змінювали не в авторизованому сервісі;</li>
+      <li>неправильно заповнений гарантійний талон.</li>
+    </ul>
+    <h2>На що гарантія не поширюється</h2>
+    <ul>
+      <li>випадкові пошкодження: рідина, пил, сторонні предмети всередині корпусу;</li>
+      <li>природний знос;</li>
+      <li>наслідки стихійних явищ;</li>
+      <li>пошкодження через стрибки напруги або неправильне підключення;</li>
+      <li>дефекти системи чи виробів, до яких підключено техніку;</li>
+      <li>використання не за призначенням.</li>
+    </ul>
+    <p>Строк ремонту визначає авторизований сервісний центр. Якщо виникли труднощі з сервісом-партнером, напишіть нам, допоможемо розібратися.</p>
+    <h2>Кондиціонер показує помилку</h2>
+    <p>Спершу перевірте <a href={url('/kody-pomylok/')}>розшифрування коду</a>: частина з них означає лише захист від перевантаження.</p>
+  </article>
+</Page>

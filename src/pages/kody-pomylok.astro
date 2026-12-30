@@ -1,0 +1,41 @@
+---
+import Page from '../layouts/Page.astro';
+import { errors } from '../data/errors.mjs';
+import { SITE, url } from '../lib/site';
+const groups = [
+  { title: 'Несправності', text: 'Код повторюється, доки причину не усунуто. Ремонт виконує сервісний центр.', list: errors.filter((e) => !e.protect) },
+  { title: 'Захист', text: 'Кондиціонер сам обмежив роботу, щоб не пошкодитися. Часто зникає після усунення перевантаження.', list: errors.filter((e) => e.protect) },
+];
+---
+<Page title="Коди помилок кондиціонерів LAir Master і Lito" h1="Коди помилок кондиціонерів LAir" crumb="Коди помилок" description="Розшифрування кодів помилок LAir Master Inverter і Lito Inverter: E1, F6, P4, L1 та інші. Причина несправності, блимання індикатора і що робити." lead="Для серій Master Inverter і Lito Inverter. Код видно на дисплеї внутрішнього блоку.">
+  <label class="label" for="err-q">Знайти код</label>
+  <input id="err-q" type="search" class="input max-w-sm" placeholder="Наприклад, F6" autocomplete="off" />
+  <p class="mt-4 hidden text-ink-2" data-none>Такого коду немає в інструкції. Перевірте символи або зателефонуйте в сервіс: <a href={`tel:${SITE.phones[0].tel}`} class="font-semibold text-cold">{SITE.phones[0].label}</a>.</p>
+  {groups.map((g) => (
+    <section class="mt-10" data-group>
+      <h2 class="text-2xl font-bold">{g.title}</h2>
+      <p class="mt-2 text-ink-2">{g.text}</p>
+      <ul class="mt-4 divide-y divide-line rounded-[14px] border border-line">
+        {g.list.map((e) => (
+          <li id={e.code.toLowerCase()} data-code={e.code} class="grid scroll-mt-40 grid-cols-[56px_1fr] gap-4 p-4 sm:grid-cols-[80px_1fr] sm:p-5">
+            <span class="text-xl font-bold text-cold sm:text-2xl">{e.code}</span>
+            <div><h3 class="font-semibold">{e.title}</h3><p class="mt-1 text-[15px] text-ink-2">{e.cause}</p><p class="mt-1 text-[15px]"><b class="font-semibold">Що робити:</b> {e.user}</p>{e.out && <p class="mt-1 text-[13px] text-mute">Індикатор зовнішнього блоку: {e.out} блимань</p>}</div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))}
+  <p class="mt-8 text-[14px] text-mute">Джерело: інструкції з експлуатації <a class="text-cold underline" href={url('/docs/lito-inverter-manual.pdf')}>Lito Inverter</a> і <a class="text-cold underline" href={url('/docs/master-inverter-manual.pdf')}>Master Inverter</a> (PDF). Не розбирайте блоки самостійно: це небезпечно і знімає гарантію.</p>
+  <script>
+    const q = document.querySelector<HTMLInputElement>('#err-q')!;
+    const items = [...document.querySelectorAll<HTMLElement>('[data-code]')];
+    // Кириличні Е, Р, О вводять замість латинських
+    const norm = (s: string) => s.trim().toUpperCase().replace(/[ЕРОАФ]/g, (c) => ({ Е: 'E', Р: 'P', О: '0', А: 'A', Ф: 'F' })[c]!).replace(/O/g, '0');
+    q.addEventListener('input', () => {
+      const v = norm(q.value);
+      items.forEach((el) => { el.hidden = !el.dataset.code!.includes(v); el.classList.toggle('!hidden', el.hidden); });
+      document.querySelectorAll<HTMLElement>('[data-group]').forEach((g) => { g.hidden = !g.querySelector('[data-code]:not([hidden])'); });
+      document.querySelector('[data-none]')!.classList.toggle('hidden', items.some((el) => !el.hidden));
+    });
+  </script>
+</Page>

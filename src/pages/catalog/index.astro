@@ -1,0 +1,22 @@
+---
+import Page from '../../layouts/Page.astro';
+import { categories } from '../../lib/catalog';
+import { url, formatUah, modelsLabel } from '../../lib/site';
+const minPrice = (c: (typeof categories)[number]) => { const l = c.products.map((p) => p.price).filter((n) => n > 0); return l.length ? Math.min(...l) : 0; };
+---
+<Page title="Каталог техніки LAir: кондиціонери, агрегати" h1="Каталог LAir" crumb="Каталог" description="Каталог LAir: інверторні кондиціонери Master і Lito, холодильні агрегати ECO-COOL, випаровувач конденсату. Характеристики, ціни, інструкції.">
+  <div class="grid grid-cols-1 gap-x-6 gap-y-10 md:grid-cols-3">
+    {categories.map((c, i) => (
+      <section>
+        <a href={url(`/catalog/${c.slug}/`)} class="group block">
+          <div class="aspect-[4/3] overflow-hidden rounded-[14px] border border-line bg-white p-5"><img src={url(c.image)} alt="" width="800" height="800" loading={i < 3 ? 'eager' : 'lazy'} class="h-full w-full object-contain" /></div>
+          <h2 class="mt-4 text-xl font-bold group-hover:text-cold">{c.title}</h2>
+        </a>
+        <p class="mt-1 text-[14px] text-mute">{modelsLabel(c.products.length)}{minPrice(c) > 0 && `, від ${formatUah(minPrice(c))}`}</p>
+        {c.series.length > 0
+          ? <ul class="mt-3 space-y-1.5 text-[15px]">{c.series.map((s) => <li><a href={url(`/catalog/${c.slug}/${s.slug}/`)} class="font-medium text-cold hover:underline">{s.title}</a></li>)}</ul>
+          : <p class="mt-3 text-[15px] text-ink-2">{c.description}</p>}
+      </section>
+    ))}
+  </div>
+</Page>

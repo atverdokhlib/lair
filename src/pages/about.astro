@@ -1,0 +1,22 @@
+---
+import Page from '../layouts/Page.astro';
+import { SITE, url } from '../lib/site';
+---
+<Page title="Про бренд LAir: кондиціонери і холодильна техніка" h1="Про LAir" crumb="Про нас" description="LAir: інверторні кондиціонери для дому й офісу, холодильні агрегати ECO-COOL для камер зберігання і власний сервісний центр у Львові." lead="Робимо клімат зручним удома, в офісі та на складі.">
+  <div class="grid grid-cols-1 gap-10 lg:grid-cols-[1fr_440px]">
+    <article class="prose-ch [&>h2:first-child]:mt-0">
+      <h2>Що ми пропонуємо</h2>
+      <p>LAir це <a href={url('/catalog/kondytsionery/')}>інверторні спліт-системи Master і Lito</a> для приміщень до 70 м², <a href={url('/catalog/kholodylni-ahrehaty/')}>холодильні агрегати ECO-COOL</a> для камер зберігання і <a href={url('/catalog/vyparnyky-kondensatu/')}>випаровувач конденсату</a>, який позбавляє фасад від крапель з кондиціонера.</p>
+      <p>У техніці LAir працюють компресори GREE, GMCC та Highly, а в холодильних агрегатах ще й контролери Danfoss і вентилятори Weiguang.</p>
+      <h2>Сервіс поруч</h2>
+      <p>Сервісний центр у Львові діагностує, обслуговує і ремонтує техніку LAir. Щоб гарантія діяла, раз на рік проходьте планове обслуговування: умови зібрали на сторінці <a href={url('/warranty/')}>гарантії і сервісу</a>.</p>
+      <h2>Де нас знайти</h2>
+      <p>Головний офіс: {SITE.address}. Партнери працюють також у Мукачеві, Ужгороді та Вінниці, повний список на сторінці <a href={url('/de-kupyty/')}>де купити</a>.</p>
+    </article>
+    <div class="grid grid-cols-2 gap-3 self-start">
+      <img src={url('/img/site/real-master.webp')} alt="Внутрішній блок LAir Master Inverter" width="800" height="800" loading="lazy" class="col-span-2 aspect-[4/3] w-full rounded-[14px] object-cover" />
+      <img src={url('/img/site/real-outdoor.webp')} alt="Зовнішні блоки LAir на фасаді" width="800" height="800" loading="lazy" class="aspect-square rounded-[14px] object-cover" />
+      <img src={url('/img/site/real-cold-room.webp')} alt="Агрегат ECO-COOL у холодильній камері" width="800" height="800" loading="lazy" class="aspect-square rounded-[14px] object-cover" />
+    </div>
+  </div>
+</Page>

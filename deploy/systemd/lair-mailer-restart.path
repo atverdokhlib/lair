@@ -1,0 +1,9 @@
+[Unit]
+Description=Сайт: перезапуск пошти після оновлення коду
+
+[Path]
+# deploy.sh записує сюди версію mailer/ після встановлення нової
+PathChanged=/opt/lair/mailer.version
+
+[Install]
+WantedBy=multi-user.target

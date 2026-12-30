@@ -1,0 +1,16 @@
+---
+import Page from '../layouts/Page.astro';
+import { dealers, phoneLabel } from '../data/dealers.mjs';
+---
+<Page title="Де купити кондиціонери LAir: партнери в містах" h1="Де купити" crumb="Де купити" description="Де купити кондиціонери LAir: Львів, Мукачево, Ужгород, Вінниця. Адреси і телефони партнерів." lead="Зверніться до партнера у вашому місті або напишіть нам, якщо його немає в списку.">
+  <ul class="grid gap-4 sm:grid-cols-2">
+    {dealers.map((d) => (
+      <li class="card p-5 sm:p-6">
+        <h2 class="text-xl font-bold">{d.city}</h2>
+        <p class="mt-1 font-medium">{d.name}</p>
+        <p class="mt-1 text-ink-2"><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${d.city}, ${d.street}`)}`} target="_blank" rel="noopener" class="underline decoration-line underline-offset-4 hover:text-cold">{d.street}</a></p>
+        {d.phones.map((t) => <a href={`tel:${t}`} class="mono mt-3 block text-lg font-semibold text-cold">{phoneLabel(t)}</a>)}
+      </li>
+    ))}
+  </ul>
+</Page>

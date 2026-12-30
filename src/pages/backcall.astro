@@ -1,0 +1,75 @@
+---
+import Page from '../layouts/Page.astro';
+import Icon from '../components/Icon.astro';
+import { SITE } from '../lib/site';
+import { products } from '../lib/catalog';
+const names = Object.fromEntries(products.map((p) => [p.slug, p.name]));
+---
+<Page title="Заявка на кондиціонер або сервіс LAir" h1="Залишити заявку" crumb="Заявка" description="Залиште заявку на кондиціонер, холодильний агрегат чи сервіс LAir: менеджер підбере модель, підтвердить ціну і передзвонить." lead="Напишіть, що потрібно, і ми передзвонимо." cta={false}>
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px]">
+    <form class="card space-y-4 p-5 sm:p-8" data-backcall data-names={JSON.stringify(names)} novalidate>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div><label class="label" for="bc-name">Ваше ім'я *</label><input class="input" id="bc-name" name="username" autocomplete="name" required maxlength="80" /></div>
+        <div><label class="label" for="bc-phone">Телефон *</label><input class="input" id="bc-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+380" required /></div>
+      </div>
+      <div><label class="label" for="bc-email">Електронна адреса</label><input class="input" id="bc-email" name="email" type="email" inputmode="email" autocomplete="email" /></div>
+      <div><label class="label" for="bc-msg">Повідомлення *</label><textarea class="input min-h-32" id="bc-msg" name="message" required maxlength="2000" placeholder="Опишіть, що вас цікавить"></textarea></div>
+      <div class="hidden" aria-hidden="true"><label>Не заповнюйте <input name="website" tabindex="-1" autocomplete="off" /></label></div>
+      <p class="hidden rounded-[10px] bg-err/10 px-4 py-3 text-sm text-err" data-error role="alert"></p>
+      <p class="hidden rounded-[10px] bg-cold-50 px-4 py-3 text-sm" data-mailto role="status">Відкрили лист із вашою заявкою: натисніть у ньому «Надіслати». Якщо лист не відкрився, зателефонуйте {SITE.phones[0].label} або напишіть на {SITE.email}.</p>
+      <button type="submit" class="btn-primary w-full text-base sm:w-auto">Надіслати</button>
+      <p class="text-xs text-mute">Надсилаючи форму, ви погоджуєтесь на обробку контактних даних для відповіді на звернення.</p>
+    </form>
+    <div class="hidden card p-8 text-center" data-success>
+      <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-paper-2 text-ok"><Icon name="check" class="h-7 w-7" /></span>
+      <h2 class="mt-4 text-xl font-bold">Дякуємо! Заявку надіслано</h2>
+      <p class="mt-2 text-ink-2">Ми зв'яжемося з вами найближчим часом.</p>
+    </div>
+    <aside class="space-y-3">
+      <div class="card p-5">
+        <p class="text-sm text-mute">Швидше за телефоном</p>
+        {SITE.phones.map((p) => <a href={`tel:${p.tel}`} class="mt-2 mono flex items-center gap-2 text-lg font-medium text-ink">{p.label}</a>)}
+        <a href={`mailto:${SITE.email}`} class="mt-3 block text-sm text-cold">{SITE.email}</a>
+      </div>
+    </aside>
+  </div>
+  <script>
+    import { hasMail, isBot, normalizePhone, send, setBusy } from '../scripts/forms';
+    const form = document.querySelector<HTMLFormElement>('[data-backcall]')!;
+    const err = form.querySelector<HTMLElement>('[data-error]')!;
+    const showErr = (m: string) => { err.textContent = m; err.classList.remove('hidden'); };
+    // Перехід з картки товару (?model=slug) або зі сторінки сервісу (?topic=service)
+    const q = new URLSearchParams(location.search);
+    const model = JSON.parse(form.dataset.names!)[q.get('model') || ''];
+    const msg = form.querySelector<HTMLTextAreaElement>('#bc-msg')!;
+    if (model) msg.value = `Цікавить ${model}. Підкажіть, будь ласка, наявність, остаточну ціну і монтаж.`;
+    else if (q.get('topic') === 'service') msg.value = 'Потрібен сервіс. Модель: , проблема: ';
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      err.classList.add('hidden');
+      const f = new FormData(form);
+      const name = String(f.get('username') || '').trim();
+      const phone = normalizePhone(String(f.get('phone') || ''));
+      const message = String(f.get('message') || '').trim();
+      const email = String(f.get('email') || '').trim();
+      if (!name || !message) return showErr("Заповніть ім'я та повідомлення.");
+      if (!phone) return showErr('Вкажіть коректний номер телефону, наприклад 067 123 45 67.');
+      if (isBot(form)) return showErr('Спробуйте ще раз за кілька секунд.');
+      if (!hasMail()) {
+        const body = `Ім'я: ${name}\nТелефон: ${phone}\n${email ? `Пошта: ${email}\n` : ''}\n${message}`;
+        location.href = `mailto:${window.LAIR.email}?subject=${encodeURIComponent('Заявка з сайту LAir')}&body=${encodeURIComponent(body)}`;
+        document.querySelector('[data-mailto]')?.classList.remove('hidden');
+        return;
+      }
+      const btn = form.querySelector<HTMLButtonElement>('button[type=submit]');
+      setBusy(btn, true);
+      try {
+        await send(form, 'backcall', { name, phone, email, message });
+        form.classList.add('hidden');
+        document.querySelector('[data-success]')?.classList.remove('hidden');
+      } catch {
+        showErr(`Не вдалося надіслати. Зателефонуйте нам, будь ласка: ${window.LAIR.phone}.`);
+      } finally { setBusy(btn, false); }
+    });
+  </script>
+</Page>

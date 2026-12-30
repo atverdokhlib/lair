@@ -1,0 +1,28 @@
+---
+// Помічник: з CHAT_ENDPOINT відповідає AI (chat/), без нього довідковий режим на даних сайту (src/lib/assist.mjs).
+import Icon from './Icon.astro';
+import { SITE } from '../lib/site';
+const ai = Boolean(SITE.chat);
+const quick = ['Кімната 20 м²', 'Чим Lito відрізняється від Master?', 'Помилка F6', 'Яка гарантія?'];
+---
+<button type="button" data-assistant-open class="fixed right-6 bottom-6 z-40 hidden h-14 items-center gap-2 rounded-full bg-brand-900 px-5 font-semibold text-white shadow-lg transition-colors hover:bg-ink-2 lg:inline-flex"><Icon name="chat" class="h-6 w-6 text-brand-500" />{ai ? 'AI-помічник' : 'Помічник'}</button>
+<dialog data-assistant class="fixed inset-x-0 top-auto bottom-0 m-0 h-[85dvh] w-full max-w-none flex-col overflow-hidden rounded-t-[20px] border border-line bg-white p-0 text-ink shadow-2xl open:flex lg:inset-x-auto lg:right-6 lg:bottom-6 lg:h-[600px] lg:max-h-[calc(100dvh-3rem)] lg:w-[400px] lg:rounded-[20px]" aria-labelledby="as-title">
+  <div class="flex items-center gap-3 bg-brand-900 px-4 py-3 text-white">
+    <div class="flex-1"><h2 id="as-title" class="font-semibold !text-white">Помічник LAir</h2><p class="text-[12px] text-white/75">{ai ? 'Відповідає AI, важливе перевіряйте в менеджера' : 'Відповідає з довідника сайту'}</p></div>
+    <button type="button" data-close class="-mr-1 p-2" aria-label="Закрити помічника"><Icon name="close" class="h-6 w-6" /></button>
+  </div>
+  <div data-log class="flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 text-[15px]" aria-live="polite">
+    <p class="mr-8 rounded-[14px] bg-paper-2 px-4 py-3">Вітаю! Допоможу обрати кондиціонер або агрегат LAir, поясню код помилки й умови гарантії. Що вас цікавить?</p>
+    <div data-quick class="flex flex-wrap gap-2">{quick.map((x) => <button type="button" class="chip" data-ask={x}>{x}</button>)}</div>
+  </div>
+  <form class="flex items-end gap-2 border-t border-line p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+    <label class="sr-only" for="as-q">Ваше питання</label>
+    <textarea id="as-q" name="q" rows="1" maxlength="800" class="input max-h-32 !min-h-11 resize-none !py-2.5" placeholder="Напишіть питання"></textarea>
+    <button type="submit" class="btn-primary !min-h-11 !px-4">Запитати</button>
+  </form>
+  {ai && <p class="px-4 pb-3 text-[11px] text-mute">Не пишіть тут особистих даних. Питання обробляє сервіс Claude компанії Anthropic.</p>}
+</dialog>
+<script>
+  import { initAssistant } from '../scripts/assistant';
+  initAssistant();
+</script>

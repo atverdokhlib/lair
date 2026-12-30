@@ -1,0 +1,6 @@
+[Unit]
+Description=Сайт: перезапуск помічника після оновлення коду
+
+[Service]
+Type=oneshot
+ExecStart=/bin/systemctl try-restart lair-chat.service
