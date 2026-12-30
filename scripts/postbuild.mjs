@@ -5,7 +5,7 @@ import { categories } from '../src/data/categories.mjs';
 import { RATE, SITE, WARRANTY } from '../src/data/config.mjs';
 import { isVisible, uahOf } from '../src/data/items.mjs';
 
-const site = (process.env.SITE_URL || 'https://lair.com.ua').replace(/\/$/, '');
+const site = (process.env.SITE_URL || 'https://lair.ua').replace(/\/$/, '');
 const base = (process.env.BASE_PATH || '/').replace(/\/$/, '');
 const dist = new URL('../dist/', import.meta.url).pathname;
 const catalog = JSON.parse(await readFile(new URL('../src/data/catalog.json', import.meta.url), 'utf8'));

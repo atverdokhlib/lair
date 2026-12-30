@@ -7,7 +7,7 @@ import { ARTICLES_CANONICAL } from './src/data/config.mjs';
 // SITE_URL і BASE_PATH задаються у GitHub Actions (змінні репозиторію) або в env файлі на VPS.
 // Для github.io: SITE_URL=https://<owner>.github.io BASE_PATH=/<repo>
 // Для власного домену: SITE_URL=https://example.com.ua BASE_PATH=/
-const site = process.env.SITE_URL || 'https://lair.com.ua';
+const site = process.env.SITE_URL || 'https://lair.ua';
 const base = process.env.BASE_PATH || '/';
 
 // lastmod у sitemap для статей: з полів updated/date у frontmatter

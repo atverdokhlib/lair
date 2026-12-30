@@ -65,7 +65,7 @@ npm-залежності проєкту (ставляться автоматич
 ### Доступи і дані
 
 - SSH-доступ до VPS користувачем з `sudo`.
-- Доступ до DNS домену `lair.com.ua` (панель реєстратора або Cloudflare).
+- Доступ до DNS домену `lair.ua` (панель реєстратора або Cloudflare).
 - Email для Let's Encrypt (на нього приходять попередження про закінчення сертифіката).
 - Доступ з VPS до `github.com`, `registry.npmjs.org`, `deb.nodesource.com` і до SMTP-сервера пошти (порт 465 або 587) і до `api.anthropic.com` для AI-помічника.
 - GitHub-токени не потрібні: репозиторій публічний, код береться через HTTPS.
@@ -76,17 +76,17 @@ npm-залежності проєкту (ставляться автоматич
 
 | Тип | Ім'я | Значення |
 |---|---|---|
-| A | `@` (lair.com.ua) | IPv4 сервера |
+| A | `@` (lair.ua) | IPv4 сервера |
 | A | `www` | IPv4 сервера |
 | AAAA | `@`, `www` | IPv6 сервера (якщо є, інакше не створюй) |
 
 Якщо домен раніше налаштовували під GitHub Pages (CNAME на `atverdokhlib.github.io`), заміни ці записи на A-записи VPS.
 
-Перевірка з будь-якого комп'ютера: `dig +short lair.com.ua` має повернути IP сервера.
+Перевірка з будь-якого комп'ютера: `dig +short lair.ua` має повернути IP сервера.
 
 ### Якщо домен у Cloudflare
 
-Домен `lair.com.ua` обслуговує Cloudflare. Записи з помаранчевою хмаркою (Proxied) показують назовні IP Cloudflare, а не сервера, тому `dig` поверне адреси `104.21.x.x` / `172.67.x.x`. Це нормально.
+Домен `lair.com.ua` обслуговує Cloudflare; якщо `lair.ua` теж, правила ті самі. Записи з помаранчевою хмаркою (Proxied) показують назовні IP Cloudflare, а не сервера, тому `dig` поверне адреси `104.21.x.x` / `172.67.x.x`. Це нормально.
 
 Обов'язково:
 
@@ -98,6 +98,10 @@ npm-залежності проєкту (ставляться автоматич
 
 `setup-vps.sh` сам помічає Cloudflare і наприкінці перевіряє, чи немає петлі редиректів.
 
+### Старий домен lair.com.ua
+
+Перенаправлення вмикає `REDIRECT_FROM=lair.com.ua` у команді встановлення (окремий конфіг `lair-redirect.conf`). Роби це після запуску `lair.ua`, порядок у [VPS-QUICKSTART.md](VPS-QUICKSTART.md#8-кроків). Поштові записи `lair.com.ua` (MX, TXT, `mail`) не змінюй.
+
 ## 4. Встановлення
 
 ### Варіант А: одна команда (рекомендовано)
@@ -106,7 +110,7 @@ npm-залежності проєкту (ставляться автоматич
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/atverdokhlib/lair/main/deploy/setup-vps.sh \
-  | sudo DOMAIN=lair.com.ua EMAIL=твоя@пошта ENABLE_UFW=1 bash
+  | sudo DOMAIN=lair.ua EMAIL=твоя@пошта ENABLE_UFW=1 bash
 ```
 
 Скрипт по черзі:
@@ -180,18 +184,18 @@ sudo nano /etc/lair-admin.env
 sudo systemctl enable --now lair-admin-restart.path lair-admin-rebuild.path lair-admin.service
 
 # 10. HTTPS (після того, як DNS вказує на сервер)
-sudo certbot --nginx -d lair.com.ua -d www.lair.com.ua --redirect -m твоя@пошта --agree-tos -n
+sudo certbot --nginx -d lair.ua -d www.lair.ua --redirect -m твоя@пошта --agree-tos -n
 ```
 
 ## 5. Перевірка після запуску
 
-- [ ] `https://lair.com.ua` відкривається, замок у браузері зелений.
-- [ ] `http://...` і `https://www...` перенаправляють на `https://lair.com.ua`.
+- [ ] `https://lair.ua` відкривається, замок у браузері зелений.
+- [ ] `http://...` і `https://www...` перенаправляють на `https://lair.ua`.
 - [ ] Каталог, сторінка товару, пошук у шапці працюють; ціни відображаються.
 - [ ] Заявка: відкрити товар, натиснути «Замовити», надіслати з позначкою «тест» (перевір, що лист дійшов).
 - [ ] Форма "Передзвоніть мені" надсилається.
 - [ ] Старий URL, з `redirects` у scripts/postbuild.mjs (якщо задано), відкривається і перенаправляє.
-- [ ] `https://lair.com.ua/robots.txt` і `/sitemap-index.xml` містять правильний домен.
+- [ ] `https://lair.ua/robots.txt` і `/sitemap-index.xml` містять правильний домен.
 - [ ] `systemctl list-timers 'lair-*'` показує два таймери.
 - [ ] `sudo certbot renew --dry-run` проходить без помилок.
 
@@ -202,7 +206,7 @@ sudo certbot --nginx -d lair.com.ua -d www.lair.com.ua --redirect -m твоя@п
 | Що сталося | Що зробити |
 |---|---|
 | Зміни в коді змерджено в `main` | нічого, сайт оновиться сам за ~10 хв; щоб одразу: [6.2](#62-оновити-зараз) |
-| Треба оновити ціни й наявність | адмінка https://lair.com.ua/admin/ ([ADMIN.md](ADMIN.md)), або змінити `src/data/catalog.json` / `local-items.json` і закомітити в `main` |
+| Треба оновити ціни й наявність | адмінка https://lair.ua/admin/ ([ADMIN.md](ADMIN.md)), або змінити `src/data/catalog.json` / `local-items.json` і закомітити в `main` |
 | Змінилися файли в `deploy/` (nginx, systemd, скрипти) | [6.4](#64-оновити-налаштування-сервера) |
 | Змінив `/etc/lair.env` | [6.2](#62-оновити-зараз) |
 | Робив відкат, а тепер `main` виправлено | [6.5](#65-зняти-паузу-після-відкату) |
@@ -242,7 +246,7 @@ systemctl list-timers 'lair-*'          # коли наступні автома
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/atverdokhlib/lair/main/deploy/setup-vps.sh \
-  | sudo DOMAIN=lair.com.ua bash
+  | sudo DOMAIN=lair.ua bash
 ```
 
 Повторний запуск безпечний: дані і `/etc/lair.env` не чіпає, наявний HTTPS-сертифікат підключає назад (EMAIL вдруге не потрібен), сайт перезбирає.
@@ -302,7 +306,7 @@ sudo certbot renew --dry-run
 
 | Змінна | Типово | Значення |
 |---|---|---|
-| `SITE_URL` | `https://lair.com.ua` | адреса сайту для canonical, sitemap, Open Graph |
+| `SITE_URL` | `https://lair.ua` | адреса сайту для canonical, sitemap, Open Graph |
 | `BASE_PATH` | `/` | шлях сайту на домені (на VPS завжди `/`) |
 | `REPO_URL` | GitHub-репозиторій | звідки брати код |
 | `BRANCH` | `main` | яку гілку публікувати |
@@ -315,7 +319,7 @@ sudo certbot renew --dry-run
 Workflow `.github/workflows/deploy.yml` і далі публікує копію на `atverdokhlib.github.io/lair/`. Щоб пошуковики не бачили дві різні адреси, після переїзду на VPS обери одне:
 
 - вимкнути Pages: Settings → Pages → Unpublish site, і вимкнути workflow (Actions → Deploy to GitHub Pages → Disable); або
-- нічого не робити: копія на `github.io` сама закрита від пошуковиків (`noindex`), поки її адреса не `lair.com.ua`. Змінну `SITE_URL=https://lair.com.ua` для копії не задавай: сторінки під `/lair/` стануть відкритими для індексації з неправильними адресами.
+- нічого не робити: копія на `github.io` сама закрита від пошуковиків (`noindex`), поки її адреса не `lair.ua`. Змінну `SITE_URL=https://lair.ua` для копії не задавай: сторінки під `/lair/` стануть відкритими для індексації з неправильними адресами.
 
 ## 10. Типові проблеми
 
@@ -323,8 +327,8 @@ Workflow `.github/workflows/deploy.yml` і далі публікує копію 
 |---|---|
 | "Забагато переспрямувань" / `ERR_TOO_MANY_REDIRECTS`, `curl -I https://домен/` дає 301 на ту саму адресу | Cloudflare у режимі SSL Flexible. Переключи SSL/TLS → Overview → Full (strict) і зроби Purge Everything (див. розділ 3). Перевіряй у приватній вкладці. |
 | Форма пише "Не вдалося надіслати" | Не працює поштовий сервіс: `sudo lair-mail-check`, `journalctl -u lair-mailer -n 50` (див. docs/MAIL.md). |
-| Помилка Cloudflare 526 або 525 | Cloudflare у Full (strict), а на сервері немає дійсного сертифіката. Тимчасово сіра хмарка, `sudo certbot --nginx -d lair.com.ua -d www.lair.com.ua --redirect`, потім знову помаранчева. |
-| `Помилка: у /etc/nginx вже є сайт з доменом` | На сервері вже налаштований інший сайт з цим доменом (наприклад, старий). Перевір `grep -rn lair.com.ua /etc/nginx`, вимкни старий конфіг або запусти з `FORCE=1`. |
+| Помилка Cloudflare 526 або 525 | Cloudflare у Full (strict), а на сервері немає дійсного сертифіката. Тимчасово сіра хмарка, `sudo certbot --nginx -d lair.ua -d www.lair.ua --redirect`, потім знову помаранчева. |
+| `Помилка: у /etc/nginx вже є сайт з доменом` | На сервері вже налаштований інший сайт з цим доменом (наприклад, старий). Перевір `grep -rn lair.ua /etc/nginx`, вимкни старий конфіг або запусти з `FORCE=1`. |
 | certbot: `Timeout during connect` / `NXDOMAIN` | DNS ще не оновився або порт 80 закритий у фаєрволі хостера. Перевір `dig +short`, відкрий 80/443 у панелі хостера і повтори команду certbot. |
 | Збірка падає з `JavaScript heap out of memory` або процес вбито | Мало RAM. Перевір `free -h`, додай swap (скрипт робить це сам при RAM < 1,8 ГБ). |
 | `npm ci` падає на `sharp` | Немає доступу до GitHub/npm або незвичайна архітектура. Перевір мережу з сервера: `curl -I https://registry.npmjs.org`. |
@@ -341,6 +345,7 @@ deploy/deploy.sh                       збірка і атомарна публ
 deploy/rollback.sh                     відкат на попередню версію
 deploy/lair.env.example     приклад /etc/lair.env
 deploy/nginx/lair.conf      конфіг nginx (кеш, gzip, заголовки безпеки, www → без www)
+deploy/nginx/lair-redirect.conf  старий домен lair.com.ua: 301 на lair.ua
 deploy/systemd/lair-build.* щоденна повна збірка о 05:00 UTC (страховка)
 deploy/systemd/lair-pull.*  перевірка нових комітів кожні 10 хв
 deploy/systemd/lair-mailer* пошта для заявок і її перезапуск після оновлення

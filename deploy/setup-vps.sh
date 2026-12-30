@@ -3,10 +3,11 @@
 # Запускати від root:
 #
 #   curl -fsSL https://raw.githubusercontent.com/atverdokhlib/lair/main/deploy/setup-vps.sh \
-#     | sudo DOMAIN=lair.com.ua EMAIL=you@lair.com.ua bash
+#     | sudo DOMAIN=lair.ua EMAIL=ТВОЯ_ПОШТА bash
 #
 # Змінні:
-#   DOMAIN       домен сайту (типово lair.com.ua)
+#   DOMAIN       домен сайту (типово lair.ua)
+#   REDIRECT_FROM=lair.com.ua  перевести старий домен на DOMAIN. Вмикати, коли новий домен уже працює
 #   EMAIL        пошта для Let's Encrypt; без неї HTTPS треба буде ввімкнути вручну
 #   ENABLE_UFW=1 увімкнути фаєрвол (дозволить лише SSH 22, HTTP, HTTPS)
 #   FORCE=1      продовжити, навіть якщо в nginx вже є конфіг з цим доменом
@@ -16,8 +17,9 @@
 # Скрипт можна запускати повторно: він нічого не ламає, лише оновлює налаштування.
 set -euo pipefail
 
-DOMAIN="${DOMAIN:-lair.com.ua}"
+DOMAIN="${DOMAIN:-lair.ua}"
 EMAIL="${EMAIL:-}"
+REDIRECT_FROM="${REDIRECT_FROM:-}"
 REPO_SLUG="${REPO_SLUG:-atverdokhlib/lair}"
 REPO_URL="${REPO_URL:-https://github.com/$REPO_SLUG.git}"
 BRANCH="${BRANCH:-main}"
@@ -32,7 +34,7 @@ NODE_MIN=22.23.4
 
 # Домен проксується через Cloudflare? (відповідь з заголовком server: cloudflare)
 behind_cloudflare() {
-  curl -sI --max-time 10 "http://$DOMAIN/" 2>/dev/null | grep -qi '^server: *cloudflare'
+  curl -sI --max-time 10 "http://$1/" 2>/dev/null | grep -qi '^server: *cloudflare'
 }
 step() { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 die() { printf '\033[1;31mПомилка: %s\033[0m\n' "$*" >&2; exit 1; }
@@ -40,12 +42,18 @@ die() { printf '\033[1;31mПомилка: %s\033[0m\n' "$*" >&2; exit 1; }
 [[ $EUID -eq 0 ]] || die "запусти через sudo"
 command -v apt-get >/dev/null || die "потрібен Ubuntu або Debian (apt)"
 
+[[ "$DOMAIN" != lair.com.ua ]] || die "основний домен тепер lair.ua. Запусти ту саму команду з DOMAIN=lair.ua (lair.com.ua лише перенаправляє)."
+# Перенаправлення вже ввімкнене раніше: оновлюємо його й без змінної
+if [[ -z "$REDIRECT_FROM" && -e /etc/nginx/sites-enabled/lair-redirect.conf ]]; then REDIRECT_FROM=lair.com.ua; fi
+
 step "Перевірка nginx на конфлікти з $DOMAIN"
 if [[ -d /etc/nginx ]] && [[ "${FORCE:-0}" != 1 ]]; then
-  if grep -rlsE "server_name[^;]*[[:space:]]${DOMAIN//./\\.}([[:space:]]|;)" /etc/nginx \
-       | grep -v 'lair.conf$' >/dev/null; then
-    die "у /etc/nginx вже є сайт з доменом $DOMAIN (можливо, старий сайт). Перевір: grep -rn '$DOMAIN' /etc/nginx. Запусти з FORCE=1, якщо його можна замінити."
-  fi
+  for d in "$DOMAIN" $REDIRECT_FROM; do
+    found=$(grep -rlsE "server_name[^;]*[[:space:]]${d//./\\.}([[:space:]]|;)" /etc/nginx | grep -vE '/lair(-redirect)?\.conf$' || true)
+    if [[ -n "$found" ]]; then
+      die "у /etc/nginx вже є сайт з доменом $d (мабуть, старий): $found. Нічого не змінено. Щоб замінити його, вимкни старий конфіг у sites-enabled і запусти ще раз."
+    fi
+  done
 fi
 
 # На сервері можуть жити інші сайти: не займаємо їхні порти і не ставимо nginx поруч з Apache
@@ -101,6 +109,12 @@ BRANCH=$BRANCH
 KEEP_RELEASES=5
 CONF
   echo "Створено"
+elif grep -qE '^SITE_URL=https://lair\.com\.ua/?$' "$ENV_FILE"; then
+  # Сайт ставили ще на lair.com.ua: переводимо налаштування на новий домен, ключі й паролі не чіпаємо
+  for file in "$ENV_FILE" "$MAIL_ENV" "$CHAT_ENV" "$ADMIN_ENV"; do
+    [[ -f "$file" ]] && sed -i -E "/^(SITE_URL|ORIGIN)=/s#https://lair\.com\.ua#https://$DOMAIN#g" "$file"
+  done
+  echo "Адресу сайту змінено з lair.com.ua на $DOMAIN"
 else
   echo "Вже існує, не чіпаю"
 fi
@@ -159,21 +173,30 @@ sudo -u "$APP_USER" env HOME="$APP_DIR" CONFIG="$ENV_FILE" bash "$SRC/deploy.sh"
 
 step "nginx"
 nginx -t 2>/dev/null || die "конфіг nginx на цьому сервері вже з помилкою (ще до сайту LAir). Подивись: sudo nginx -t"
-conf_backup=$(mktemp)
-if [[ -f /etc/nginx/sites-available/lair.conf ]]; then cp -p /etc/nginx/sites-available/lair.conf "$conf_backup"; fi
-sed -e "s/lair\.com\.ua/$DOMAIN/g" \
+conf_backup=$(mktemp -d)
+for name in lair lair-redirect; do
+  if [[ -e "/etc/nginx/sites-enabled/$name.conf" ]]; then cp -p "/etc/nginx/sites-available/$name.conf" "$conf_backup/"; fi
+done
+sed -e "s/lair\.ua/$DOMAIN/g" \
   "$SRC/nginx/lair.conf" > /etc/nginx/sites-available/lair.conf
+if [[ -n "$REDIRECT_FROM" ]]; then
+  sed -e "s/lair\.ua/$DOMAIN/g" -e "s/lair\.com\.ua/$REDIRECT_FROM/g" \
+    "$SRC/nginx/lair-redirect.conf" > /etc/nginx/sites-available/lair-redirect.conf
+  ln -sfn /etc/nginx/sites-available/lair-redirect.conf /etc/nginx/sites-enabled/lair-redirect.conf
+fi
 # Сервер без IPv6: nginx не зможе слухати [::]
-[[ -e /proc/net/if_inet6 ]] || sed -i '/listen \[::\]/d' /etc/nginx/sites-available/lair.conf
+[[ -e /proc/net/if_inet6 ]] || sed -i '/listen \[::\]/d' /etc/nginx/sites-available/lair*.conf
 ln -sfn /etc/nginx/sites-available/lair.conf /etc/nginx/sites-enabled/lair.conf
 # Якщо наш конфіг не сумісний з рештою, прибираємо його: інші сайти мають пережити перезапуск nginx
 if ! nginx -t; then
-  if [[ -s "$conf_backup" ]]; then cp -p "$conf_backup" /etc/nginx/sites-available/lair.conf
-  else rm -f /etc/nginx/sites-enabled/lair.conf; fi
-  rm -f "$conf_backup"
+  for name in lair lair-redirect; do
+    if [[ -f "$conf_backup/$name.conf" ]]; then cp -p "$conf_backup/$name.conf" "/etc/nginx/sites-available/$name.conf"
+    else rm -f "/etc/nginx/sites-enabled/$name.conf"; fi
+  done
+  rm -rf "$conf_backup"
   die "конфіг LAir не підійшов до цього nginx, повернуто як було. Надішли розробнику рядки вище."
 fi
-rm -f "$conf_backup"
+rm -rf "$conf_backup"
 # Стандартна сторінка "Welcome to nginx" не потрібна. Але часто в default дописують інші
 # сайти або проксі на бекенд, тому вимикаємо його, лише якщо він справді стандартний.
 default_site=/etc/nginx/sites-enabled/default
@@ -187,9 +210,9 @@ if [[ -L "$default_site" ]] && [[ "$(readlink -f "$default_site")" == /etc/nginx
 fi
 # Конфіг щойно перезаписано, тому HTTPS від certbot з нього зник. Якщо сертифікат уже є,
 # повертаємо його в конфіг (без EMAIL і без перевипуску), інакше сайт втратить HTTPS.
-if [[ -d "/etc/letsencrypt/live/$DOMAIN" ]]; then
-  certbot install --nginx --cert-name "$DOMAIN" --redirect -n
-fi
+for d in "$DOMAIN" $REDIRECT_FROM; do
+  if [[ -d "/etc/letsencrypt/live/$d" ]]; then certbot install --nginx --cert-name "$d" --redirect -n; fi
+done
 nginx -t
 systemctl enable --now nginx
 systemctl reload nginx
@@ -254,33 +277,37 @@ if [[ "${ENABLE_UFW:-0}" == 1 ]]; then
 fi
 
 step "HTTPS (Let's Encrypt)"
-if [[ -d "/etc/letsencrypt/live/$DOMAIN" ]]; then
-  echo "Сертифікат для $DOMAIN уже є і підключений у nginx."
-else
+get_https() {
+  local d=$1 server_ips dns_ip
+  local cmd="sudo certbot --nginx -d $d -d www.$d --redirect -m ${EMAIL:-ТВОЯ_ПОШТА} --agree-tos -n"
+  if [[ -d "/etc/letsencrypt/live/$d" ]]; then
+    echo "Сертифікат для $d уже є і підключений у nginx."
+    return 0
+  fi
   server_ips=" $(hostname -I 2>/dev/null || true) "
-  dns_ip=$(getent ahostsv4 "$DOMAIN" | awk 'NR==1 {print $1}' || true)
-  if behind_cloudflare; then
-    echo "Домен іде через проксі Cloudflare (помаранчева хмарка), тому перевірити DNS звідси не вийде."
-    echo "1. У Cloudflare → DNS тимчасово переключи записи @ і www на 'DNS only' (сіра хмарка)."
-    echo "2. Запусти: sudo certbot --nginx -d $DOMAIN -d www.$DOMAIN --redirect -m ${EMAIL:-you@lair.com.ua} --agree-tos -n"
+  dns_ip=$(getent ahostsv4 "$d" | awk 'NR==1 {print $1}' || true)
+  if behind_cloudflare "$d"; then
+    echo "Домен $d іде через проксі Cloudflare (помаранчева хмарка), тому перевірити DNS звідси не вийде."
+    echo "1. У Cloudflare → DNS вкажи в A-записах @ і www IP цього сервера з 'DNS only' (сіра хмарка)."
+    echo "2. Запусти: $cmd"
     echo "3. Поверни помаранчеву хмарку і в SSL/TLS → Overview обери Full (strict)."
   elif [[ -z "$EMAIL" ]]; then
-    echo "EMAIL не задано. Коли DNS буде готовий, запусти:"
-    echo "  sudo certbot --nginx -d $DOMAIN -d www.$DOMAIN --redirect -m you@lair.com.ua --agree-tos -n"
+    echo "EMAIL не задано. Коли DNS $d буде готовий, запусти: $cmd"
   elif [[ -z "$dns_ip" || "$server_ips" != *" $dns_ip "* ]]; then
-    echo "DNS $DOMAIN вказує на ${dns_ip:-нічого}, а адреси цього сервера:$server_ips"
-    echo "Онови A-записи і потім запусти:"
-    echo "  sudo certbot --nginx -d $DOMAIN -d www.$DOMAIN --redirect -m $EMAIL --agree-tos -n"
+    echo "DNS $d вказує на ${dns_ip:-нічого}, а адреси цього сервера:$server_ips"
+    echo "Онови A-записи @ і www, потім запусти: $cmd"
   else
-    certbot --nginx -d "$DOMAIN" -d "www.$DOMAIN" --redirect -m "$EMAIL" --agree-tos -n
+    certbot --nginx -d "$d" -d "www.$d" --redirect -m "$EMAIL" --agree-tos -n \
+      || echo "Сертифікат для $d не отримано. Перевір записи @ і www, потім запусти: $cmd"
   fi
-fi
+}
+for d in "$DOMAIN" $REDIRECT_FROM; do get_https "$d"; done
 
 step "Перевірка HTTPS"
 https_check=$(curl -s -o /dev/null --max-time 15 -w '%{http_code} %{redirect_url}' "https://$DOMAIN/" || true)
 if [[ "$https_check" == "301 https://$DOMAIN/" ]]; then
   printf '\033[1;31m%s\033[0m\n' "https://$DOMAIN перенаправляє сам на себе (петля, 'забагато переспрямувань')."
-  if behind_cloudflare; then
+  if behind_cloudflare "$DOMAIN"; then
     echo "Причина: Cloudflare у режимі SSL 'Flexible' ходить на сервер по HTTP, а nginx перенаправляє на HTTPS."
     echo "Виправлення: Cloudflare → SSL/TLS → Overview → Full (strict), потім Caching → Configuration → Purge Everything."
     echo "Увага: цей режим діє на весь домен. Піддомени без HTTPS на сервері після цього перестануть працювати:"

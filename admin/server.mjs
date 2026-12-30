@@ -42,7 +42,7 @@ export function loadConfig(env = process.env) {
     port: Number(env.PORT || 8799),
     host: env.HOST || '127.0.0.1',
     // Адмінку можна відкривати на кількох доменах (основний сайт і копії): той самий сервіс за nginx кожного сайту
-    origins: String(env.ORIGIN || 'https://lair.com.ua').split(',').map((s) => s.trim().replace(/\/$/, '')).filter(Boolean),
+    origins: String(env.ORIGIN || 'https://lair.ua').split(',').map((s) => s.trim().replace(/\/$/, '')).filter(Boolean),
     users: parseUsers(env.ADMIN_USERS),
     google: { clientId: env.GOOGLE_CLIENT_ID || '', clientSecret: env.GOOGLE_CLIENT_SECRET || '', emails: parseEmails(env.ADMIN_EMAILS) },
     token: env.GITHUB_TOKEN || '',

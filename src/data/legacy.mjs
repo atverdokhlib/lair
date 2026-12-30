@@ -6,5 +6,7 @@ export const legacyPages = {
     ...(c.legacyCategory ? [[c.legacyCategory, `/catalog/${c.slug}/`]] : []),
   ])),
   3881: '/warranty/', 3832: '/warranty/', 4294: '/articles/', 4409: '/de-kupyty/',
-  4235: '/articles/freon-r32/', 2827: '/articles/rotornyi-kompresor/',
+  4235: '/articles/freon-r32/', 4239: '/articles/freon-r32/',
+  2827: '/articles/rotornyi-kompresor/', 4248: '/articles/rotornyi-kompresor/',
+  224: '/contacts/', 253: '/catalog/', 282: '/catalog/', 945: '/catalog/', 998: '/catalog/',
 };

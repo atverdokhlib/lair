@@ -32,7 +32,7 @@ export const RULES = `Ти помічник сайту LAir: консульту�
 `;
 
 export function loadConfig(env = process.env) {
-  const site = (env.SITE_URL || 'https://lair.com.ua').replace(/\/$/, '');
+  const site = (env.SITE_URL || 'https://lair.ua').replace(/\/$/, '');
   const origins = new Set();
   for (const u of [site, site.replace('://', '://www.'), ...(env.ALLOWED_ORIGINS || '').split(',')]) {
     try { origins.add(new URL(u.trim()).origin); } catch { /* порожній або хибний рядок */ }

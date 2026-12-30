@@ -17,7 +17,7 @@ const labelOf = (label, d) => label || (d.message || '').match(SITE_TAG)?.[0] ||
 const MAX_BODY = 32 * 1024;
 
 export function loadConfig(env = process.env) {
-  const site = (env.SITE_URL || 'https://lair.com.ua').replace(/\/$/, '');
+  const site = (env.SITE_URL || 'https://lair.ua').replace(/\/$/, '');
   const origins = new Set();
   const addOrigin = (u) => { try { origins.add(new URL(u).origin); } catch { /* пропускаємо */ } };
   addOrigin(site);

@@ -1,6 +1,6 @@
 # Адмінка каталогу
 
-Сторінка **https://lair.com.ua/admin/**, вхід за логіном і паролем (або Google): товари, ціни (зокрема з Excel), фото, курс долара, журнал заявок, статті, акційні банери, історія змін з відкатом.
+Сторінка **https://lair.ua/admin/**, вхід за логіном і паролем (або Google): товари, ціни (зокрема з Excel), фото, курс долара, журнал заявок, статті, акційні банери, історія змін з відкатом.
 
 > Поля «залишок» і «монтаж» на цьому сайті не показуються: наявність і монтаж підтверджує менеджер.
 
@@ -53,7 +53,7 @@
 1. **Оновити налаштування серверів** (створить або доповнить `/etc/lair-admin.env`, встановить адмінку, systemd і `/admin/` в nginx):
    ```bash
    curl -fsSL https://raw.githubusercontent.com/atverdokhlib/lair/main/deploy/setup-vps.sh \
-     | sudo DOMAIN=lair.com.ua bash
+     | sudo DOMAIN=lair.ua bash
    ```
 2. **Токен GitHub.** github.com → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token:
    - Repository access: *Only select repositories* → `lair`;
@@ -69,16 +69,16 @@
    sudo nano /etc/lair-admin.env
    # ADMIN_USERS=admin:s1....,manager:s1....
    # GITHUB_TOKEN=github_pat_...
-   # ORIGIN=https://lair.com.ua
+   # ORIGIN=https://lair.ua
    sudo systemctl restart lair-admin
    ```
-5. Відкрити https://lair.com.ua/admin/ і увійти.
+5. Відкрити https://lair.ua/admin/ і увійти.
 
 Змінити пароль: знову `passwd.mjs` з тим самим логіном і замінити рядок у `ADMIN_USERS`. Забрати доступ: прибрати рядок і `sudo systemctl restart lair-admin` (усі сесії скидаються).
 
 ## Необов'язково: вхід через Google
 
-Для кнопки «Увійти через Google»: створити OAuth-клієнт (Google Cloud Console → Google Auth Platform → Clients → Web application) з адресою повернення `https://lair.com.ua/admin/auth/google/callback`, вписати `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` і `ADMIN_EMAILS` (email через кому) та перезапустити сервіс. Поки ці рядки порожні, кнопки Google на сторінці входу немає.
+Для кнопки «Увійти через Google»: створити OAuth-клієнт (Google Cloud Console → Google Auth Platform → Clients → Web application) з адресою повернення `https://lair.ua/admin/auth/google/callback`, вписати `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` і `ADMIN_EMAILS` (email через кому) та перезапустити сервіс. Поки ці рядки порожні, кнопки Google на сторінці входу немає.
 
 ## Безпека
 

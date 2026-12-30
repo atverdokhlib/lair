@@ -21,12 +21,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      # Для власного домену: SITE_URL=https://lair.com.ua, BASE_PATH=/
+      # Для власного домену: SITE_URL=https://lair.ua, BASE_PATH=/
       SITE_URL: ${{ vars.SITE_URL || format('https://{0}.github.io', github.repository_owner) }}
       BASE_PATH: ${{ vars.BASE_PATH || format('/{0}', github.event.repository.name) }}
-      # Поштовий сервіс для форм (docs/MAIL.md), напр. https://lair.com.ua/api/mail; без змінної форма відкриває лист у пошті
+      # Поштовий сервіс для форм (docs/MAIL.md), напр. https://lair.ua/api/mail; без змінної форма відкриває лист у пошті
       MAIL_ENDPOINT: ${{ vars.MAIL_ENDPOINT }}
-      # AI-помічник (docs/CHAT.md), напр. https://lair.com.ua/api/chat; без змінної працює довідковий режим
+      # AI-помічник (docs/CHAT.md), напр. https://lair.ua/api/chat; без змінної працює довідковий режим
       CHAT_ENDPOINT: ${{ vars.CHAT_ENDPOINT }}
     steps:
       - uses: actions/checkout@v4

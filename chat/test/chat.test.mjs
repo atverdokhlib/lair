@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { cleanMessages, createServer, limiter, loadConfig } from '../server.mjs';
 
-const ORIGIN = 'https://lair.com.ua';
+const ORIGIN = 'https://lair.ua';
 const file = join(mkdtempSync(join(tmpdir(), 'chat-')), 'context.txt');
 writeFileSync(file, 'ДОВІДНИК: Lito AIR-L12ILI 20210 грн');
 const servers = [];

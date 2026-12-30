@@ -23,7 +23,7 @@
 1. Онови сервер до версії з поштою (повторний запуск безпечний, він встановить сервіс і додасть `/api/mail/` у nginx):
    ```bash
    curl -fsSL https://raw.githubusercontent.com/atverdokhlib/lair/main/deploy/setup-vps.sh \
-     | sudo DOMAIN=lair.com.ua bash
+     | sudo DOMAIN=lair.ua bash
    ```
 2. Впиши пароль скриньки:
    ```bash

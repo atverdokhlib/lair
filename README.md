@@ -9,7 +9,7 @@
 - Коди помилок Master і Lito з пошуком, гарантія, партнери, пошук у шапці.
 - Новини щосереди (`/news/`), поради (`/articles/`), RSS.
 - AI-помічник ([docs/CHAT.md](docs/CHAT.md)): на GitHub Pages відповідає з довідника сайту, з сервером `chat/` через Claude.
-- SEO: canonical, sitemap, JSON-LD (Product, ItemList, FAQPage, BlogPosting), Open Graph, `llms.txt`, перенаправлення зі старих адрес WordPress. Індексація відкрита лише на `lair.com.ua`.
+- SEO: canonical, sitemap, JSON-LD (Product, ItemList, FAQPage, BlogPosting), Open Graph, `llms.txt`, перенаправлення зі старих адрес WordPress. Індексація відкрита лише на `lair.ua`.
 
 Посібник для тих, хто веде сайт: **[docs/README.md](docs/README.md)**.
 
@@ -50,7 +50,7 @@ npm test          # посилання, SEO, помічник (після збі
 
 | Змінна | Навіщо |
 |---|---|
-| `SITE_URL`, `BASE_PATH` | власний домен: `https://lair.com.ua` і `/` |
+| `SITE_URL`, `BASE_PATH` | власний домен: `https://lair.ua` і `/` |
 | `MAIL_ENDPOINT` | адреса поштового сервісу; без неї форма відкриває лист у пошті відвідувача |
 | `CHAT_ENDPOINT` | адреса AI-сервісу; без неї помічник відповідає з довідника |
 

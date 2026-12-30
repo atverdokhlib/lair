@@ -21,7 +21,7 @@ main() {
   local mode="${1:-full}"
   local src="$app_dir/src"
 
-  export SITE_URL="${SITE_URL:-https://lair.com.ua}"
+  export SITE_URL="${SITE_URL:-https://lair.ua}"
   export BASE_PATH="${BASE_PATH:-/}"
   # Форми шлють заявки на поштовий сервіс на цьому ж сервері (mailer/, nginx /api/mail/)
   export MAIL_ENDPOINT="${MAIL_ENDPOINT:-/api/mail}"
