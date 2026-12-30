@@ -53,15 +53,23 @@ export function answer(text, kb) {
   if (model) return { text: `${line(model)}.\n${model.card}.`, links: [{ label: 'Характеристики', url: model.url }, { label: 'Замовити', url: `${P.order}?model=${model.url.split('/').at(-2)}` }] };
 
   const wantsPrice = word('цін|кошту|вартіст|вартує|скільки|почім|дешев|прайс').test(t);
+  const energy = word('спожива|енергоспож|енергоефект|економн|електроенерг|електрик').test(t);
   // «Скільки коштує Lito 12»: ціна серії або одного типорозміру, а не порівняння серій
   const series = word('lito|літо(?!м)').test(t) ? 'lito-inverter' : word('master|мастер|майстер').test(t) ? 'master-inverter' : null;
   const sizeAsked = t.match(/(?<![\d.,])(0?9|12|18|24)(?!\s*(?:м|кв|\d|[.,]\d))/u)?.[1]?.padStart(2, '0');
-  if (series && (wantsPrice || sizeAsked) && !word('різниц|відрізня|порівня').test(t)) {
+  if (series && (wantsPrice || sizeAsked) && !energy && !word('різниц|відрізня|порівня').test(t)) {
     const all = kb.products.filter((p) => p.series === series);
     const list = all.filter((p) => p.size === sizeAsked);
     const show = list.length ? list : all;
     if (show.length) return { text: `${show.map(line).join('\n')}${show.length === 1 ? `\n${show[0].card}.` : ''}\nМонтаж менеджер рахує окремо.`, links: [...show.slice(0, 2).map((p) => ({ label: p.name, url: p.url })), { label: 'Залишити заявку', url: P.order }] };
   }
+
+  const phone = kb.contact.phone;
+  // Морозильна камера: нижче 0 °C агрегати ECO-COOL не працюють
+  const minus = /(?:[-−]|мінус\s?)\s?\d/.test(t) && !word('надвор|зовні|вулиц|мороз(?!иль|ив)').test(t) && word('камер|склад|холодильн|агрегат|eco|ккб|зберіга').test(t);
+  if (minus || word('морозильн|морозив|заморо|шокфр|шоков').test(t)) return { text: `Для морозильної камери ECO-COOL не підходить: агрегати тримають від 0 до +25 °C усередині. Опишіть камеру і потрібну температуру в заявці або зателефонуйте: ${phone}. Менеджер підкаже, що можна запропонувати.`, links: [{ label: 'Залишити заявку', url: P.order }, { label: 'Агрегати ECO-COOL', url: P.cold }] };
+  if (wantsPrice && word('монтаж|встанов|установ|демонтаж|доставк').test(t)) return { text: `Цін на монтаж і доставку на сайті немає: менеджер рахує їх під ваш об'єкт. Підготуйте місто, модель або площу, поверх і приблизну відстань між блоками. Телефон: ${phone}.`, links: [{ label: 'Залишити заявку', url: P.order }] };
+  if (word('тече|течуть|потекл|потік(?!\\p{L})|протік|підтік').test(t)) return { text: `Якщо вода тече з внутрішнього блоку, вимкніть кондиціонер і зверніться в сервіс: найчастіше забито або порушено дренаж. Вода із зовнішнього блоку під час охолодження це звичайний конденсат, його можна відвести або випарувати. Сервіс: ${phone}.`, links: [{ label: 'Викликати сервіс', url: `${P.order}?topic=service` }, { label: 'Випаровувач конденсату', url: P.evaporator }] };
 
   if (word("холодильн|камер|склад(?:у|і|ом|и|ів|ах|ськ\\p{L}*)?(?!\\p{L})|овоч|фрукт|м'яс|квіт(?:и|ів|ка|ок|ами|ах|ков\\p{L}*)(?!\\p{L})|льох|погріб|eco-?cool|еко-?кул|ккб(?!\\p{L})|агрегат").test(t)) {
     return { text: 'Для холодильних камер є агрегати ECO-COOL: Single з одним потоком повітря, Dual Discharge з двома і ККБ без випарника. Вони тримають від 0 до +25 °C усередині й працюють надворі від -30 °C. Потужність від 9000 до 24000 BTU, ціна за запитом.', links: [{ label: 'Агрегати ECO-COOL', url: P.cold }, { label: 'Калькулятор камери', url: P.calc }, { label: 'Запитати ціну', url: P.order }] };
@@ -86,6 +94,16 @@ export function answer(text, kb) {
       return { text: `${head} Підійде типорозмір ${size.size}:\n${list.map(line).join('\n')}`, links: [...list.map((p) => ({ label: p.name, url: p.url })), { label: 'Уточнити розрахунок', url: P.sizing }] };
     }
   }
+
+  if (word('тих(?:ий|а|е|і|ого|ому|ої|ше|іший|о)(?!\\p{L})|найтих|шум|гучн|децибел').test(t)) {
+    const list = kb.products.filter((p) => p.cat === 'kondytsionery').map((p) => ({ p, db: Number(p.card.match(/Шум, від: (\d+)/)?.[1]) })).filter((x) => x.db);
+    const min = Math.min(...list.map((x) => x.db));
+    if (list.length) return { text: `Найтихіші моделі, рівень шуму внутрішнього блоку від ${min} дБ:\n${list.filter((x) => x.db === min).map((x) => line(x.p)).join('\n')}\nНапишіть площу кімнати, і я підберу розмір.`, links: [{ label: 'Кондиціонери', url: P.ac }, { label: 'Підбір за площею', url: P.sizing }] };
+  }
+  if (energy) return { text: 'Споживання залежить від розміру моделі: менша споживає менше, але замала для кімнати працює на межі. У Master і Lito однакового розміру потужність та ефективність однакові. Точні ват-години є в характеристиках кожної моделі.', links: [{ label: 'Кондиціонери', url: P.ac }, { label: 'Підбір за площею', url: P.sizing }] };
+  if (word('графік|вихідн|субот|неділ|годин\\p{L}* робот|працюєте|відкрит|зачинен').test(t)) return { text: `Графіка роботи на сайті немає, уточніть його за телефоном ${phone}. Заявку можна залишити будь-коли.`, links: [{ label: 'Залишити заявку', url: P.order }, { label: 'Контакти', url: P.contacts }] };
+  if (word('розстроч|кредит|частинам|оплат').test(t)) return { text: `Умови оплати підкаже менеджер: ${phone}.`, links: [{ label: 'Залишити заявку', url: P.order }] };
+  if (/^(дякую|спасибі|дяка)/.test(t)) return { text: 'Будь ласка! Якщо з\'явиться ще питання, пишіть.', links: [] };
 
   if ((series || word('різниц|відрізня|порівня|краще|серії|серія').test(t))) return { text: 'Потужність, шум і ефективність серій однакові. У Lito є Wi-Fi, холодна плазма і два пульти, у Master є іонізатор повітря і нижча ціна.', links: [{ label: 'Lito Inverter', url: P.lito }, { label: 'Master Inverter', url: P.master }] };
   if (word('гаранті').test(t)) return { text: `${kb.warranty.map((x) => `${x.title}: ${x.term}`).join('\n')}\nГарантія діє за умови щорічного обслуговування з відміткою в талоні.`, links: [{ label: 'Умови гарантії', url: P.warranty }] };

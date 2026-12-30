@@ -1,7 +1,7 @@
 ---
 // Помічник: з CHAT_ENDPOINT відповідає AI (chat/), без нього довідковий режим на даних сайту (src/lib/assist.mjs).
 import Icon from './Icon.astro';
-import { SITE } from '../lib/site';
+import { SITE, url } from '../lib/site';
 const ai = Boolean(SITE.chat);
 const quick = ['Кімната 20 м²', 'Чим Lito відрізняється від Master?', 'Помилка F6', 'Яка гарантія?'];
 ---
@@ -20,7 +20,7 @@ const quick = ['Кімната 20 м²', 'Чим Lito відрізняється
     <textarea id="as-q" name="q" rows="1" maxlength="800" class="input max-h-32 !min-h-11 resize-none !py-2.5" placeholder="Напишіть питання"></textarea>
     <button type="submit" class="btn-primary !min-h-11 !px-4">Запитати</button>
   </form>
-  {ai && <p class="px-4 pb-3 text-[11px] text-mute">Не пишіть тут особистих даних. Питання обробляє сервіс Claude компанії Anthropic.</p>}
+  {ai && <p class="px-4 pb-3 text-[11px] text-mute">Не пишіть тут особистих даних. Питання обробляє сервіс Claude компанії Anthropic. <a href={url('/privacy/')} class="underline">Докладніше</a></p>}
 </dialog>
 <script>
   import { initAssistant } from '../scripts/assistant';

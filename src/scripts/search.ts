@@ -1,9 +1,9 @@
-// Пошук по каталогу без сервера: індекс /search-index.json генерується під час збірки.
+// Пошук по сайту без сервера: індекс /search-index.json генерується під час збірки.
 import { fmt } from './format';
+import { find } from '../lib/find.mjs';
 
-interface Item { n: string; s: string; c: number; p: number; i: string; t: string }
+interface Item { n: string; t: string; s?: string; p?: number; i?: string; u?: string }
 let index: Item[] | null = null;
-const norm = (s: string) => s.toLowerCase().replace(/[сС]/g, 'c').replace(/[нН]/g, 'h').replace(/[іІ]/g, 'i').replace(/[\s\-_/()|.]+/g, '');
 
 async function load(): Promise<Item[]> {
   if (index) return index;
@@ -21,18 +21,20 @@ export function initSearch() {
     const render = async () => {
       const q = input.value.trim();
       if (q.length < 2) { box.hidden = true; return; }
-      const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-      const nq = norm(q);
-      const items = (await load()).filter((it) => {
-        const hay = `${it.n} ${it.t}`.toLowerCase();
-        return norm(it.n).includes(nq) || words.every((w) => hay.includes(w));
-      }).slice(0, 8);
+      let all: Item[];
+      try { all = await load(); } catch { return; }
+      if (q !== input.value.trim()) return;
+      const items: Item[] = find(all, q);
+      const base = window.LAIR.base;
       box.innerHTML = items.length
-        ? items.map((it) => `<a href="${window.LAIR.base}/product/${it.s}/" class="flex items-center gap-3 px-3 py-2.5 hover:bg-paper-2">
-            <img src="${window.LAIR.base}${it.i}" alt="" class="h-12 w-12 shrink-0 rounded-md bg-white object-contain" loading="lazy" />
+        ? items.map((it) => it.u
+          ? `<a href="${base}${esc(it.u)}" class="flex items-center gap-3 px-3 py-2.5 hover:bg-paper-2">
+            <span class="min-w-0 flex-1"><span class="block text-[14px] font-medium text-ink">${esc(it.n)}</span><span class="block text-[12px] text-mute">${esc(it.t)}</span></span></a>`
+          : `<a href="${base}/product/${it.s}/" class="flex items-center gap-3 px-3 py-2.5 hover:bg-paper-2">
+            <img src="${base}${it.i}" alt="" class="h-12 w-12 shrink-0 rounded-md bg-white object-contain" loading="lazy" />
             <span class="min-w-0 flex-1"><span class="block truncate text-[14px] font-medium text-ink">${esc(it.n)}</span><span class="block text-[12px] text-mute">${esc(it.t)}</span></span>
-            <span class="text-[14px] font-semibold whitespace-nowrap">${it.p > 0 ? fmt(it.p) : 'Ціну уточнюйте'}</span></a>`).join('')
-        : `<p class="px-4 py-4 text-sm text-mute">Нічого не знайдено. Спробуйте код моделі, наприклад «AIR-L12» або «Lito».</p>`;
+            <span class="text-[14px] font-semibold whitespace-nowrap">${it.p! > 0 ? fmt(it.p!) : 'Ціну уточнюйте'}</span></a>`).join('')
+        : `<p class="px-4 py-4 text-sm text-mute">Нічого не знайдено. Спробуйте модель, наприклад «AIR-L12», код помилки «F6» або слово «гарантія».</p>`;
       box.hidden = false;
     };
     input.addEventListener('input', render);

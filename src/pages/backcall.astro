@@ -1,7 +1,7 @@
 ---
 import Page from '../layouts/Page.astro';
 import Icon from '../components/Icon.astro';
-import { SITE } from '../lib/site';
+import { SITE, url } from '../lib/site';
 import { products } from '../lib/catalog';
 const names = Object.fromEntries(products.map((p) => [p.slug, p.name]));
 ---
@@ -18,7 +18,7 @@ const names = Object.fromEntries(products.map((p) => [p.slug, p.name]));
       <p class="hidden rounded-[10px] bg-err/10 px-4 py-3 text-sm text-err" data-error role="alert"></p>
       <p class="hidden rounded-[10px] bg-cold-50 px-4 py-3 text-sm" data-mailto role="status">Відкрили лист із вашою заявкою: натисніть у ньому «Надіслати». Якщо лист не відкрився, зателефонуйте {SITE.phones[0].label} або напишіть на {SITE.email}.</p>
       <button type="submit" class="btn-primary w-full text-base sm:w-auto">Надіслати</button>
-      <p class="text-xs text-mute">Надсилаючи форму, ви погоджуєтесь на обробку контактних даних для відповіді на звернення.</p>
+      <p class="text-xs text-mute">Надсилаючи форму, ви погоджуєтесь на обробку контактних даних для відповіді на звернення. <a href={url('/privacy/')} class="underline">Як ми їх використовуємо</a>.</p>
     </form>
     <div class="hidden card p-8 text-center" data-success>
       <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-paper-2 text-ok"><Icon name="check" class="h-7 w-7" /></span>
@@ -44,6 +44,9 @@ const names = Object.fromEntries(products.map((p) => [p.slug, p.name]));
     const msg = form.querySelector<HTMLTextAreaElement>('#bc-msg')!;
     if (model) msg.value = `Цікавить ${model}. Підкажіть, будь ласка, наявність, остаточну ціну і монтаж.`;
     else if (q.get('topic') === 'service') msg.value = 'Потрібен сервіс. Модель: , проблема: ';
+    else if (q.get('topic') === 'calc') { // Перехід з калькулятора камери: текст готує public/calc/lair-calc.js
+      try { msg.value = sessionStorage.getItem('lair-calc') || ''; } catch { /* сховище вимкнено */ }
+    }
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       err.classList.add('hidden');

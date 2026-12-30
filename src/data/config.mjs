@@ -48,7 +48,7 @@ export const SITE = {
     { icon: 'wrench', title: 'Сервісний центр', text: 'Львів, вул. Данила Апостола, 7' },
     { icon: 'doc', title: 'Інструкції українською', text: 'для моделей Master, Lito та ECO-COOL' },
   ],
-  searchPlaceholder: 'Пошук: модель, серія або код',
+  searchPlaceholder: 'Пошук: модель, код помилки, тема',
 };
 
 /** Гарантія за розділами, з умов на сторінці /warranty/. */

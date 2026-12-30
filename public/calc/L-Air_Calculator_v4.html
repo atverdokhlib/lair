@@ -12,7 +12,7 @@
     })();
   </script>
   <meta name="robots" content="noindex, follow">
-  <title>L-Air - Калькулятор Холодильної Камери v3</title>
+  <title>Калькулятор холодильної камери LAir</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -621,9 +621,23 @@
     @keyframes svgFadeIn { from { opacity:0; transform:scale(0.97); } to { opacity:1; transform:scale(1); } }
     .room-desc-card { transition: box-shadow .2s; }
     .room-desc-card:hover { box-shadow: 0 0 0 1px rgba(0,216,74,0.15), 0 8px 32px rgba(0,0,0,0.25); }
+
+    /* Спільне для обох версій: шапка з поверненням на сайт, зауваження, заявка */
+    [hidden] { display: none !important; }
+    .lc-bar { display: flex; gap: 18px; background: #262b29; padding: 10px 20px; font-size: 14px; }
+    .lc-bar a { color: #fff; text-decoration: none; }
+    .lc-bar a:hover { text-decoration: underline; }
+    .lc-notes { display: grid; gap: 10px; }
+    .lc-note { border-radius: 12px; padding: 12px 16px; font-size: 14px; line-height: 1.5; }
+    .lc-warn { background: #fff7e6; border: 1px solid #f5c56b; color: #6b4300; }
+    .lc-stop { background: #fdecec; border: 1px solid #f0a3a3; color: #7a1717; }
+    .lc-send { width: 100%; border: 0; border-radius: 12px; padding: 14px 20px; background: #078146; color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+    .lc-send:hover { background: #066a3a; }
+    @media print { .lc-bar, .lc-send { display: none; } }
   </style>
 </head>
 <body>
+<nav class="lc-bar"><a href="../">← На сайт LAir</a><a href="../catalog/kholodylni-ahrehaty/">Агрегати ECO-COOL</a></nav>
 <div class="app">
 
   <!-- ── SIDEBAR ── -->
@@ -634,8 +648,8 @@
       <div class="logo-block">
         <div class="logo-icon">L</div>
         <div class="logo-text">
-          <div class="logo-name">L<span>-Air</span></div>
-          <div class="logo-sub">Холодильний калькулятор v3</div>
+          <div class="logo-name">L<span>Air</span></div>
+          <div class="logo-sub">Калькулятор холодильної камери</div>
         </div>
       </div>
 
@@ -781,7 +795,7 @@
         <div class="acc-content">
           <div class="field-row">
             <div class="field">
-              <label>Тариф електроенергії (грн/кВт·год)</label>
+              <label>Тариф, грн/кВт·год (4,32 для населення)</label>
               <input id="elTariff" type="number" step="0.01" value="4.32" min="0">
             </div>
             <div class="field">
@@ -820,7 +834,7 @@
       <!-- CTA -->
       <button class="calc-btn" id="calculate">⚡ Розрахувати потужність</button>
 
-      <div class="sidebar-footer">Розроблено L-Air © 2025</div>
+      <div class="sidebar-footer">Розрахунок орієнтовний. Остаточний робить інженер LAir</div>
     </div>
   </aside>
 
@@ -829,7 +843,7 @@
 
     <div class="main-header">
       <div>
-        <div class="main-title">Калькулятор <span>холодильної камери</span> <span style="font-size:13px;background:rgba(0,216,74,0.12);color:var(--green-dark);padding:2px 8px;border-radius:12px;font-family:'DM Sans',sans-serif;font-weight:600;vertical-align:middle">v3</span></div>
+        <h1 class="main-title">Калькулятор <span>холодильної камери</span></h1>
         <div class="main-subtitle">Введіть параметри зліва та натисніть «Розрахувати»</div>
       </div>
       <button class="btn-print" onclick="window.print()">🖨️ Друк</button>
@@ -839,7 +853,7 @@
     <div class="welcome-card" id="welcomeCard">
       <div class="welcome-icon">❄️</div>
       <div class="welcome-title">Готовий до розрахунку</div>
-      <div class="welcome-text">Заповніть параметри в лівій панелі: розміри камери, температурний режим, матеріали огородження та продукцію - і отримайте точний розрахунок потужності.</div>
+      <div class="welcome-text">Заповніть параметри в лівій панелі: розміри камери, температурний режим, матеріали огородження та продукцію - і отримайте орієнтовний розрахунок потужності.</div>
       <div class="welcome-steps">
         <div class="welcome-step"><span>📐</span> Розміри</div>
         <div class="welcome-step"><span>🌡️</span> Температури</div>
@@ -851,6 +865,8 @@
 
     <!-- Results (hidden initially) -->
     <div class="results-section" id="resultsSection" style="display:none">
+
+      <div class="lc-notes" id="calcNotes" hidden></div>
 
       <!-- ── ROOM DESCRIPTION CARD ── -->
       <div class="room-desc-card animate-in" id="roomDescCard">
@@ -942,6 +958,8 @@
           <p style="font-size:13px;color:var(--text-secondary)">Після розрахунку тут з'являться підходящі варіанти.</p>
         </div>
       </div>
+
+      <button type="button" class="lc-send" id="sendCalc" hidden>Надіслати розрахунок менеджеру</button>
 
       <!-- ⚡ Energy & Cost Card -->
       <div class="energy-card animate-in" id="energyCostCard">
@@ -1063,6 +1081,7 @@
   </main>
 </div>
 
+<script src="lair-calc.js"></script>
 <script>
 // ──────────── DATA ────────────
 const MATERIALS = [
@@ -1384,7 +1403,7 @@ function renderRoomSVG(L, W, H, uvs, tIn, tOut, doorW, hasEvap) {
   const darken = (hex, amt) => {
     const n = parseInt(hex.slice(1), 16)
     const r = Math.max(0, (n>>16)-amt), g = Math.max(0, ((n>>8)&0xff)-amt), b = Math.max(0, (n&0xff)-amt)
-    return `rgb(${r},${g},${b})`
+    return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('')
   }
 
   // ── SVG paths ──
@@ -1684,18 +1703,8 @@ function calcEnergy(recommendedKW, tIn) {
   const numPeople = parseFloat(document.getElementById('numPeople')?.value) || 0
 
   // Find best matched unit(s) from catalog for fan power
-  let catalog = ROOMS_CATALOG
-  if (selectedSeries === 's') catalog = catalog.filter(r => r.series === 'S')
-  if (selectedSeries === 'dd') catalog = catalog.filter(r => r.series === 'DD')
-  let bestUnit = null, bestCount = 1
-  if (recommendedKW > 0) {
-    const opts = catalog.map(r => {
-      const cap = getCapacityByDT(r, selectedDT)
-      const cnt = cap > 0 ? Math.ceil(recommendedKW / cap) : Infinity
-      return { r, cap, cnt, total: cap * cnt }
-    }).filter(o => isFinite(o.cnt)).sort((a, b) => a.cnt - b.cnt)
-    if (opts.length) { bestUnit = opts[0].r; bestCount = opts[0].cnt }
-  }
+  const best = recommendedKW > 0 ? bestUnitFor(recommendedKW) : null
+  const bestUnit = best && best.r, bestCount = best ? best.count : 1
   const fanPowerKW = bestUnit ? (bestUnit.fan_power_W * bestCount / 1000) : 0
   const defrostPowerKW = bestUnit ? (bestUnit.defrost_kW * bestCount) : 0
 
@@ -1955,7 +1964,7 @@ function createSurface(type, idx) {
     </div>
     <div class="field-row">
       <div class="field mat-field"><label>Матеріал</label></div>
-      <div class="field" style="max-width:90px;min-width:80px"><label>Товщина (мм)</label><input class="thick" type="number" step="1" value="200"></div>
+      <div class="field" style="max-width:90px;min-width:80px"><label>Товщина (мм)</label><input class="thick" type="number" step="1" value="80"></div>
     </div>
     <div class="ins-container">
       <div class="ins-layer-title">🧊 Ізоляція</div>
@@ -1969,6 +1978,8 @@ function createSurface(type, idx) {
 
   const matSel = buildMatSelect(WALL_MAT_IDS, true, false)
   matSel.className = 'mat'
+  matSel.value = LairCalc.C.PANEL
+  matSel.dataset.panel = '1'
   card.querySelector('.mat-field').appendChild(matSel)
 
   const insSel = buildMatSelect(INS_IDS, false, true)
@@ -2059,7 +2070,7 @@ function addProduct() {
     const p = PRODUCT_TYPES.find(x => x.id === this.value)
     if (p) item.querySelector('.pcp').value = p.cp
   })
-  item.querySelector('.field:nth-of-type(1)').appendChild(sel)
+  item.querySelector('.field').appendChild(sel)
   item.querySelector('.btn-remove-product').addEventListener('click', () => { item.remove(); refreshAccHeight('products') })
   document.getElementById('productList').appendChild(item)
   refreshAccHeight('products')
@@ -2090,16 +2101,13 @@ function getRespirationHeat(id, mass, temp) {
   return mass * h
 }
 
-function getSafetyFactor() {
-  let u = 0
-  document.querySelectorAll('#surfaces .surface-card, #walls-container .surface-card, #ceiling-container .surface-card, #floor-container .surface-card').forEach(n => {
-    const m = getMat(n.querySelector('.mat')?.value); if (!m || !m.k) u += 0.1
-  })
-  if (!document.querySelectorAll('#productList .product-item').length) u += 0.2
-  if (u > 0.4) return 0.50
-  if (u > 0.2) return 0.47
-  if (u > 0.05) return 0.45
-  return 0.42
+// Найкращий варіант: найменше агрегатів, серед рівних найменший запас. Однаковий у списку, витратах і заявці.
+function bestUnitFor(required) {
+  return ROOMS_CATALOG
+    .filter(u => selectedSeries === 'all' || u.series.toLowerCase() === selectedSeries)
+    .map(u => { const cap = getCapacityByDT(u, selectedDT); return { r: u, cap, count: cap > 0 ? Math.ceil(required / cap) : Infinity } })
+    .filter(o => isFinite(o.count))
+    .sort((a, b) => a.count - b.count || a.cap * a.count - b.cap * b.count)[0] || null
 }
 
 // ──────────── MAIN CALCULATE ────────────
@@ -2109,103 +2117,25 @@ function calculate() {
   const H = parseFloat(document.getElementById('height').value)
   const tOut = parseFloat(document.getElementById('tOutside').value)
   const tIn = parseFloat(document.getElementById('tInside').value)
-  const dT = Math.max(0.0001, tOut - tIn)
-  const wallAreas = [L * H, W * H, L * H, W * H]
-
-  // Static heat loss through surfaces
-  let Qw = 0
-  const allSurfaces = [
-    ...document.querySelectorAll('#walls-container .surface-card'),
-    ...document.querySelectorAll('#ceiling-container .surface-card'),
-    ...document.querySelectorAll('#floor-container .surface-card'),
-  ]
-
-  allSurfaces.forEach(node => {
-    const type = node.dataset.type
-    let area = 0
-    if (type === 'wall') {
-      const wi = parseInt(node.dataset.idx) || 0; area = wallAreas[wi] || 0
-    } else { area = L * W }
-    const aEl = node.querySelector('.area'); if (aEl) aEl.textContent = area.toFixed(2)
-    const matId = node.querySelector('.mat')?.value
-    const thick = (parseFloat(node.querySelector('.thick')?.value) || 0) / 1000
-    const insId = node.querySelector('.ins')?.value
-    const insTh = (parseFloat(node.querySelector('.insTh')?.value) || 0) / 1000
-    const mat = getMat(matId)
-    const ins = insId !== 'no_insulation' ? getMat(insId) : null
-    // Extra layers
-    let Rextra = 0
-    node.querySelectorAll('.ins-layer-row').forEach(lr => {
-      const lid = lr.querySelector('.ins-add')?.value
-      const lth = (parseFloat(lr.querySelector('.insTh-add')?.value) || 0) / 1000
-      const lm = getMat(lid)
-      if (lm && lm.k && lth > 0 && lid !== 'no_insulation') Rextra += lth / lm.k
-    })
-    if (mat && mat.u) {
-      Qw += mat.u * area * dT
-    } else {
-      const Rm = mat && mat.k && thick > 0 ? thick / mat.k : 0.3
-      const Ri = ins && ins.k ? insTh / ins.k : 0
-      const Rt = 0.17 + Rm + Ri + Rextra  // 0.17 = surface resistances (Rsi+Rse)
-      const U = Rt > 0.17 ? 1 / Rt : 5.0
-      Qw += U * area * dT
+  const dT = Math.max(0, tOut - tIn)
+  const cards = [...document.querySelectorAll('#walls-container .surface-card, #ceiling-container .surface-card, #floor-container .surface-card')]
+  const items = [...document.querySelectorAll('#productList .product-item')]
+  const areas = [L * H, W * H, L * H, W * H, L * W, L * W]
+  const input = {
+    L, W, H, tOut, tIn, surfaces: LairCalc.readSurfaces(cards, areas, getMat), products: items.map(it => {
+    const id = it.querySelector('.ptype')?.value
+    const v = (c, d = 0) => { const n = parseFloat(it.querySelector(c)?.value); return Number.isFinite(n) ? n : d }
+    const mass = v('.pmass')
+    return {
+      mass, turn: v('.pturn') / 100, tInit: v('.pinit'), hours: v('.pcooltime', 4), cp: PRODUCT_TYPES.find(p => p.id === id)?.cp || 3.7,
+      freeze: getFreezingPoint(id), water: getWaterContent(id), cpFrozen: getCpFrozen(id), respirationW: getRespirationHeat(id, mass, tIn),
     }
-  })
-
-  // Products
-  let Eday_kWh = 0, Qproducts_W = 0, Qcooling_W = 0
-  document.querySelectorAll('#productList .product-item').forEach(it => {
-    const pid = it.querySelector('.ptype')?.value
-    const mass = parseFloat(it.querySelector('.pmass')?.value) || 0
-    const tinit = parseFloat(it.querySelector('.pinit')?.value) || 0
-    const coolH = parseFloat(it.querySelector('.pcooltime')?.value) || 4
-    const turn = (parseFloat(it.querySelector('.pturn')?.value) || 0) / 100
-    const cp = parseFloat(it.querySelector('.pcp')?.value) || 3.7
-    const mr = mass * turn
-    const fp = getFreezingPoint(pid)
-    let energy_kJ = 0
-    if (tIn < fp && tinit > fp) {
-      energy_kJ += mr * cp * Math.max(0, tinit - fp)
-      energy_kJ += mr * getWaterContent(pid) * 334
-      energy_kJ += mr * getCpFrozen(pid) * Math.max(0, fp - tIn)
-    } else {
-      energy_kJ += mr * cp * Math.max(0, tinit - tIn)
-    }
-    Eday_kWh += energy_kJ / 3600
-    if (coolH > 0 && coolH < 24) Qcooling_W += (energy_kJ * 1000) / (coolH * 3600)
-    Qproducts_W += getRespirationHeat(pid, mass, tIn)
-  })
-
-  const QkW = Qw / 1000
-  const Qprod_kW = Qproducts_W / 1000
-  const Qcool_kW = Qcooling_W / 1000
-
-  // Additional loads
-  const doorOpenings = parseFloat(document.getElementById('doorOpenings')?.value) || 0
-  const doorDuration = parseFloat(document.getElementById('doorDuration')?.value) || 30
-  const doorSizeW = parseFloat(document.getElementById('doorSize')?.value) || 1.0
-  const doorH = doorSizeW > 0 ? 2.0 : 0
-  const lightingW = parseFloat(document.getElementById('lightingW')?.value) || 0
-  const numPeople = parseFloat(document.getElementById('numPeople')?.value) || 0
-  const equipmentW = parseFloat(document.getElementById('equipmentW')?.value) || 0
-
-  // Door infiltration: Q = rho * cp_air * V_room * n_ach * dT
-  // Simplified: Q_door = openings * duration_s * door_area * v_air * rho * cp * dT / 3600
-  // Using simplified model: infiltration per opening ≈ 0.5 * door_area * door_duration * air_density * cp_air * dT / 3600
-  const rho_air = 1.29; const cp_air = 1.006 // kJ/kg·K
-  const doorArea = doorSizeW * doorH
-  const doorLossFactor = 0.8
-  const Qdoor_kW = doorOpenings * doorDuration * doorArea * doorLossFactor * rho_air * cp_air * Math.max(0, dT) / 86400  // ÷86400: average kW over full day
-  const Qlighting_kW = lightingW / 1000
-  const Qpeople_kW = numPeople * 0.35 // 350W per person in cold room (професійна оцінка)
-  const Qequip_kW = equipmentW / 1000
-  const QaddLoads_kW = Qdoor_kW + Qlighting_kW + Qpeople_kW + Qequip_kW
-
-  const total = QkW + Qprod_kW + Qcool_kW + QaddLoads_kW
-  const sf = getSafetyFactor()
-  const safetyLoad = sf * total
-  const dailyProd = Eday_kWh / 24
-  const recommended = total + dailyProd + safetyLoad
+  }).filter(p => p.mass > 0), ...LairCalc.readExtras(), ...LairCalc.describe(cards, items),
+  }
+  const r = LairCalc.load(input)
+  const suitable = tIn >= LairCalc.C.T_MIN
+  LairCalc.notes(document.getElementById('calcNotes'), input)
+  const { walls: QkW, respiration: Qprod_kW, cooling: Qcool_kW, extra: QaddLoads_kW, reserve: safetyLoad, recommended, sf, dayKWh: Eday_kWh } = r
 
   // Update DOM
   const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val }
@@ -2242,10 +2172,14 @@ function calculate() {
   catch(e) { console.warn('renderRoomDescription error:', e) }
 
   // Recommended units
-  renderUnits(recommended, tIn)
+  document.querySelector('.rec-card').hidden = !suitable
+  document.getElementById('energyCostCard').hidden = !suitable
+  if (suitable) renderUnits(recommended, tIn)
 
   // Energy & cost
-  renderEnergy(recommended, tIn)
+  if (suitable) renderEnergy(recommended, tIn)
+  const pick = suitable ? bestUnitFor(r.recommended) : null
+  LairCalc.request(document.getElementById('sendCalc'), input, r, pick && `${pick.count} × ${pick.r.name}`)
 
   // Scroll to results on mobile
   if (window.innerWidth < 860) document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth' })
