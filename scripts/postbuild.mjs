@@ -66,10 +66,11 @@ lines.push('', '## Покупцям', '',
   `- [Калькулятор холодильної камери](${abs('/calc/')})`,
   `- [Коди помилок](${abs('/kody-pomylok/')}): розшифрування для Master і Lito`,
   `- [Гарантія і сервіс](${abs('/warranty/')}): строки, умови, винятки`,
+  `- [Новини](${abs('/news/')}): щосереди, про галузь і техніку`,
   `- [Де купити](${abs('/de-kupyty/')}): партнери в містах`,
   `- [Контакти](${abs('/contacts/')})`,
   `- [Повні характеристики одним текстом](${abs('/assistant-context.txt')})`,
-  '', '## Статті', '');
+  '', '## Новини і поради', '');
 // Статті з src/content/articles (frontmatter title і description), найновіші першими
 const { readdir } = await import('node:fs/promises');
 const artDir = new URL('../src/content/articles/', import.meta.url);
@@ -77,7 +78,7 @@ const arts = [];
 for (const f of (await readdir(artDir)).filter((x) => x.endsWith('.md'))) {
   const fm = (await readFile(new URL(f, artDir), 'utf8')).split('---')[1] || '';
   if (/^draft:\s*true/m.test(fm)) continue;
-  const get = (k) => fm.match(new RegExp(`^${k}:\\s*['"]?(.*?)['"]?\\s*$`, 'm'))?.[1] || '';
+  const get = (k) => fm.match(new RegExp(`^${k}:\\s*['"]?(.*?)['"]?\\s*$`, 'm'))?.[1].replace(/''/g, "'") || '';
   arts.push({ slug: f.replace(/\.md$/, ''), title: get('title'), description: get('description'), date: get('date') });
 }
 for (const a of arts.sort((x, y) => y.date.localeCompare(x.date))) lines.push(`- [${a.title}](${abs(`/articles/${a.slug}/`)}): ${a.description}`);

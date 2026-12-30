@@ -8,6 +8,8 @@ const articles = defineCollection({
   schema: z.object({
     title: z.string().max(90),
     description: z.string().min(70).max(170),
+    /** news: новина (розділ /news/), article: порада без строку давності (/articles/). */
+    kind: z.enum(['article', 'news']).default('article'),
     /** Короткий анонс для списку статей. */
     excerpt: z.string(),
     date: z.coerce.date(),

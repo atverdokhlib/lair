@@ -2078,13 +2078,14 @@ function createSurfaceCard(label, idx) {
   const matSel = buildMatSelectMobile(false, true)
   matSel.className = 'mat'
   matSel.value = idx === 0 ? 'sandwich-panel' : 'brick'
+  if (idx === 0) matSel.dataset.panel = '1'
   matRow.appendChild(matLabel); matRow.appendChild(matSel)
 
   const thickRow = document.createElement('div')
   thickRow.className = 'field'
   const thickLabel = document.createElement('div'); thickLabel.className = 'field-label'; thickLabel.textContent = 'Товщина (мм)'
   const thickInput = document.createElement('input'); thickInput.type = 'number'; thickInput.className = 'thick'
-  thickInput.value = idx === 0 ? '100' : '250'; thickInput.min = '1'; thickInput.inputMode = 'numeric'
+  thickInput.value = idx === 0 ? '80' : '250'; thickInput.min = '1'; thickInput.inputMode = 'numeric'
   thickRow.appendChild(thickLabel); thickRow.appendChild(thickInput)
 
   const insRow = document.createElement('div')
@@ -2649,6 +2650,20 @@ document.addEventListener('DOMContentLoaded', () => {
   updateVolHint()
   document.getElementById('btnCalculate').addEventListener('click', calculate)
 })
+
+// Готова панель має свою товщину: ставимо її разом з матеріалом, інакше тепловтрати рахуються неправильно
+;(() => {
+  const PANEL_MM = { 'sandwich-panel': 80, 'sandwich-100': 100, 'sandwich-120': 120 }
+  document.addEventListener('change', (e) => {
+    const sel = e.target
+    if (!sel.matches || !sel.matches('select.mat')) return
+    const card = sel.closest('.surface-card, .surf-card')
+    const th = card && card.querySelector('.thick')
+    if (!th) return
+    if (PANEL_MM[sel.value]) { th.disabled = false; th.value = PANEL_MM[sel.value]; sel.dataset.panel = '1' }
+    else if (sel.dataset.panel) { th.value = 200; delete sel.dataset.panel }
+  }, true)
+})()
 </script>
 </body>
 </html>

@@ -22,7 +22,7 @@ const ld = {
       <h1 class="text-[1.75rem] leading-tight font-bold sm:text-4xl">{c.title}</h1>
       <p class="mt-3 text-[17px] text-ink-2">{c.description}</p>
     </header>
-    {c.series.length ? c.series.map((s) => (
+    {c.products.length === 0 ? <p class="rounded-[14px] bg-paper-2 p-6 text-ink-2">Зараз у цьому розділі немає моделей у продажу. Залиште заявку, і ми підкажемо, що є.</p> : c.series.length ? c.series.filter((s) => s.products.length).map((s) => (
       <section class="mb-14">
         <div class="mb-5 flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
           <div class="max-w-3xl"><h2 class="text-2xl font-bold"><a href={url(`/catalog/${c.slug}/${s.slug}/`)} class="hover:text-cold">{s.title}</a></h2><p class="mt-1 text-ink-2">{s.lead}</p></div>

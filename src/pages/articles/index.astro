@@ -1,31 +1,22 @@
 ---
-import { getCollection } from 'astro:content';
 import Page from '../../layouts/Page.astro';
+import PostCard from '../../components/PostCard.astro';
+import { isoDate, posts } from '../../lib/posts';
 import { SITE, url } from '../../lib/site';
 
-const articles = (await getCollection('articles', (a) => !a.data.draft)).sort((a, b) => +b.data.date - +a.data.date);
-const fmt = (d: Date) => d.toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' });
+const list = await posts('article');
 const ld = {
   '@context': 'https://schema.org',
   '@type': 'Blog',
   name: `Поради від ${SITE.name}`,
   url: new URL(url('/articles/'), Astro.site).href,
   inLanguage: 'uk',
-  blogPost: articles.map((a) => ({ '@type': 'BlogPosting', headline: a.data.title, url: new URL(url(`/articles/${a.id}/`), Astro.site).href, datePublished: a.data.date.toISOString().slice(0, 10) })),
+  blogPost: list.map((a) => ({ '@type': 'BlogPosting', headline: a.data.title, url: new URL(url(`/articles/${a.id}/`), Astro.site).href, datePublished: isoDate(a.data.date) })),
 };
 ---
-<Page title="Статті про кондиціонери: вибір, догляд, фреони" h1="Поради і статті" crumb="Статті" description="Статті LAir: як обрати потужність кондиціонера, доглядати за ним, чим відрізняються фреони R32 і R410A та як працює роторний компресор." jsonLd={ld}>
-  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-    {articles.map((a, i) => (
-      <a href={url(`/articles/${a.id}/`)} class="card group overflow-hidden transition-colors hover:border-ink">
-        <img src={url(a.data.image)} alt="" loading={i < 3 ? 'eager' : 'lazy'} width="600" height="375" class="aspect-[16/10] w-full object-cover" />
-        <div class="p-5">
-          <p class="text-[13px] text-mute"><time datetime={a.data.date.toISOString().slice(0, 10)}>{fmt(a.data.date)}</time></p>
-          <h2 class="mt-1 text-lg font-bold text-ink group-hover:text-cold">{a.data.title}</h2>
-          <p class="mt-2 text-sm text-ink-2">{a.data.excerpt}</p>
-        </div>
-      </a>
-    ))}
-  </div>
-  <p class="mt-8 text-[14px] text-mute">Нові статті можна читати через <a href={url('/articles/rss.xml')} class="text-cold hover:underline">RSS</a>.</p>
+<Page title="Статті про кондиціонери: вибір, догляд, фреони" h1="Поради і статті" crumb="Поради" description="Статті LAir: як обрати потужність кондиціонера, доглядати за ним, чим відрізняються фреони R32 і R410A та як працює роторний компресор." jsonLd={ld}>
+  {list.length > 0
+    ? <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{list.map((a, i) => <PostCard post={a} eager={i < 3} />)}</div>
+    : <p class="text-ink-2">Тут скоро з'являться матеріали.</p>}
+  <p class="mt-8 text-[14px] text-mute">Свіжі події галузі читайте в <a href={url('/news/')} class="text-cold underline underline-offset-4">новинах</a>. <a href={url('/articles/rss.xml')} class="text-cold underline underline-offset-4">RSS-стрічка</a>.</p>
 </Page>

@@ -3,14 +3,15 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 const dist = new URL('../dist/', import.meta.url).pathname;
 const base = (process.env.BASE_PATH || '/').replace(/\/$/, '');
-const bad = [];
+const bad = [], warn = [];
+const soft = process.env.CONTENT_WARN === '1'; // у публікації зауваження до текстів не зупиняють сайт
 const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]);
 const files = walk(dist);
 const seen = { title: new Map(), description: new Map() };
 const un = (s) => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 for (const f of files.filter((x) => /\.(html|txt|json|xml|webmanifest)$/.test(x))) {
-  const s = readFileSync(f, 'utf8'), r = relative(dist, f), err = (m) => bad.push(`${r}: ${m}`);
-  if (/[\u2013\u2014]/.test(s)) err('довге тире');
+  const s = readFileSync(f, 'utf8'), r = relative(dist, f), err = (m) => (soft && /^articles\//.test(r) ? warn : bad).push(`${r}: ${m}`), text = (m) => (soft ? warn : bad).push(`${r}: ${m}`);
+  if (/[\u2013\u2014]/.test(s)) text('довге тире');
   if (/example\.com|Назва Магазину|\/cart\/|undefined|NaN/.test(s) && !r.startsWith('calc/')) err('заглушка або порожнє значення');
   if (!f.endsWith('.html') || r.startsWith('calc/')) continue;
   const ids = new Set([...s.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
@@ -28,9 +29,10 @@ for (const f of files.filter((x) => /\.(html|txt|json|xml|webmanifest)$/.test(x)
   if ((s.match(/<h1[\s>]/g) || []).length !== 1) err('має бути один h1');
   if (r === '404.html') continue;
   const title = un(s.match(/<title>(.*?)<\/title>/)?.[1] || ''), description = un(s.match(/name="description" content="([^"]*)"/)?.[1] || '');
-  if (title.length < 15 || title.length > 70) err(`title ${title.length}: ${title}`);
-  if (description.length < 70 || description.length > 175) err(`description ${description.length}: ${description}`);
-  for (const [k, v] of Object.entries({ title, description })) { if (seen[k].has(v)) err(`${k} як у ${seen[k].get(v)}`); seen[k].set(v, r); }
+  if (title.length < 15 || title.length > 70) text(`title ${title.length}: ${title}`);
+  if (description.length < 70 || description.length > 175) text(`description ${description.length}: ${description}`);
+  for (const [k, v] of Object.entries({ title, description })) { if (seen[k].has(v)) text(`${k} як у ${seen[k].get(v)}`); seen[k].set(v, r); }
 }
+if (warn.length) console.warn(`Зауваження до текстів:\n${warn.join('\n')}`);
 if (bad.length) { console.error(bad.join('\n')); process.exit(1); }
 console.log(`check-dist: ${files.filter((f) => f.endsWith('.html')).length} сторінок без зауважень`);

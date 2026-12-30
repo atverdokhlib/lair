@@ -33,8 +33,8 @@
 3. Перезапусти і перевір:
    ```bash
    sudo systemctl restart lair-mailer
-   sudo /opt/lair/src/deploy/mail-check.sh               # логін у SMTP
-   sudo /opt/lair/src/deploy/mail-check.sh --test-mail   # пробний лист на MAIL_TO
+   sudo lair-mail-check               # логін у SMTP
+   sudo lair-mail-check --test-mail   # пробний лист на MAIL_TO
    ```
 4. Відкрий сайт і надішли заявку з позначкою "тест".
 

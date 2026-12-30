@@ -127,20 +127,20 @@ export function createServer(c = loadConfig(), transport = isConfigured(c) ? nod
     // Браузер завжди додає Origin до POST через fetch; заявки з чужих сайтів відхиляємо
     if (!origin || !c.origins.has(origin)) return send(403, { success: false, error: 'origin' });
     if (!String(req.headers['content-type'] || '').startsWith('application/json')) return send(415, { success: false, error: 'content_type' });
-    if (!transport) return send(503, { success: false, error: 'not_configured' });
 
-    let raw = '';
+    // Збираємо байти, а не рядки: кирилична літера може розділитись між двома частинами
+    const chunks = [];
     let size = 0;
     try {
       for await (const chunk of req) {
         size += chunk.length;
         if (size > MAX_BODY) return send(413, { success: false, error: 'too_large' });
-        raw += chunk;
+        chunks.push(chunk);
       }
     } catch { return send(400, { success: false, error: 'bad_body' }); }
 
     let body;
-    try { body = JSON.parse(raw); } catch { return send(400, { success: false, error: 'bad_json' }); }
+    try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { return send(400, { success: false, error: 'bad_json' }); }
 
     const kind = m[1];
     const v = validate(kind, body);
@@ -151,6 +151,12 @@ export function createServer(c = loadConfig(), transport = isConfigured(c) ? nod
     if (!allow(ip)) return send(429, { success: false, error: 'rate_limited' });
 
     const { subject, text } = compose(kind, v.data, { label: c.label, site: c.site, prices: prices() });
+    if (!transport) {
+      // Пошту ще не налаштовано: заявку не втрачаємо, менеджер побачить її в адмінці, а відвідувач телефон
+      console.error(`smtp not configured (${kind}): заявку записано лише в журнал`);
+      await logOrder(c.ordersFile, kind, v.data, { label: labelOf(c.label, v.data), subject, mail: 'error' });
+      return send(503, { success: false, error: 'not_configured' });
+    }
     try {
       await transport.sendMail({
         from: c.from,

@@ -3,7 +3,7 @@
 'use strict';
 
 const API = '/admin/api';
-const FIELDS = ['name', 'model', 'priceUsd', 'priceUah', 'stock', 'hidden', 'description', 'functions', 'image', 'category', 'series'];
+const FIELDS = ['name', 'title', 'model', 'pdf', 'priceUsd', 'priceUah', 'stock', 'hidden', 'description', 'functions', 'image', 'category', 'series'];
 // Підписи сайтів за назвою репозиторію (коли сайтів кілька), напр. { mysite: 'Київ', 'mysite-city2': 'Місто 2' }
 const SITE_NAMES = {};
 
@@ -62,6 +62,7 @@ async function api(path, body) {
   }
   if (res.status >= 500 && !json.error && !json.results) throw new Error(`Сервер адмінки не працює (помилка ${res.status}). Спробуй за хвилину.`);
   if (res.status === 401 && path !== '/login') {
+    keepDraft();
     state.user = null;
     render();
     throw new Error(json.error || 'Потрібно увійти');
@@ -99,7 +100,7 @@ function collectChanges() {
   if (update.length) changes.update = update;
   const add = state.added.filter((p) => !state.removed.has(p.code)).map((p) => {
     const set = {};
-    for (const f of FIELDS) if (p[f] !== undefined && f !== 'model') set[f] = p[f];
+    for (const f of FIELDS) if (p[f] !== undefined && p[f] !== null) set[f] = p[f];
     if (p.local) { set.model = p.model || p.name; delete set.priceUsd; }
     return { code: p.code, set };
   });
@@ -124,6 +125,31 @@ function edit(code, patch) {
     else state.draft.set(code, next);
   }
   updateBar();
+}
+
+// ---------- чернетка на час повторного входу ----------
+// Сесія закінчилась з незбереженими змінами: тримаємо їх у цій вкладці й повертаємо після входу (і через Google теж)
+const DRAFT_KEY = 'admin-draft';
+function keepDraft() {
+  if (!state.user || !state.data || !changeCount()) return;
+  const d = { user: state.user, draft: [...state.draft.values()].map((p) => ({ code: p.code, set: changedFields(p) })), added: state.added, removed: [...state.removed], settings: state.settings };
+  try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ ...d, uploads: [...state.uploads] })); } catch {
+    // Фото не вмістились у сховище: зберігаємо решту, фото треба вибрати ще раз
+    const plain = (o) => { const c = { ...o }; if (String(c.image).startsWith('upload:')) delete c.image; return c; };
+    try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ ...d, draft: d.draft.map((x) => ({ ...x, set: plain(x.set) })), added: d.added.map((p) => ({ ...plain(p), image: plain(p).image || '/img/site/no-photo.svg' })), uploads: [] })); } catch { /* сховище вимкнено */ }
+  }
+}
+function restoreDraft() {
+  let d = null;
+  try { d = JSON.parse(sessionStorage.getItem(DRAFT_KEY)); sessionStorage.removeItem(DRAFT_KEY); } catch { return; }
+  if (!d || d.user !== state.user) return;
+  state.uploads = new Map(d.uploads);
+  for (const { code, set } of d.draft) if (state.orig.has(code)) edit(code, set);
+  // Код нового товару міг зайняти хтось інший, поки сесія була закрита
+  state.added = d.added.map((p) => ({ ...p, code: state.nextCode++ }));
+  state.removed = new Set(d.removed.filter((c) => state.orig.has(c)));
+  state.settings = { ...state.settings, ...d.settings };
+  state.notice = { kind: 'ok', title: 'Незбережені зміни відновлено. Перевір їх і натисни «Зберегти».' };
 }
 
 // ---------- завантаження ----------
@@ -167,6 +193,7 @@ function loginView() {
       const r = await api('/login', { login: f.get('login'), password: f.get('password') });
       state.user = r.user;
       await load();
+      restoreDraft();
       render();
     } catch (ex) {
       showErr(ex.message);
@@ -361,7 +388,7 @@ function openProduct(code) {
   const cats = state.data.categories;
   const src = creating ? null : cur(code);
   const p = creating
-    ? { code: null, name: '', model: '', category: state.filter.cat || cats[0].slug, series: null, priceUsd: 0, priceUah: 0, stock: 0, hidden: false, description: '', functions: '', image: '/img/site/no-photo.svg' }
+    ? { code: null, name: '', model: '', category: state.filter.cat || cats[0].slug, series: null, priceUsd: 0, priceUah: 0, stock: 0, hidden: false, title: '', description: '', functions: '', image: '/img/site/no-photo.svg' }
     : { ...src };
   if (creating) p.series = catOf(p.category).series[0]?.slug ?? null;
   let currency = catOf(p.category).local || p.priceUah > 0 ? 'uah' : 'usd';
@@ -375,7 +402,6 @@ function openProduct(code) {
     seriesSel.replaceChildren(...c.series.map((s) => h('option', { value: s.slug, selected: s.slug === p.series }, s.title)));
     seriesSel.disabled = !c.series.length;
     seriesWrap.classList.toggle('hidden', !c.series.length);
-    modelWrap.classList.toggle('hidden', !c.local);
     funcWrap.classList.toggle('hidden', Boolean(c.local));
     if (c.local) currency = 'uah';
     renderCurrency();
@@ -384,6 +410,8 @@ function openProduct(code) {
     cats.filter((c) => creating || Boolean(c.local) === Boolean(catOf(p.category).local)).map((c) => h('option', { value: c.slug, selected: c.slug === p.category }, c.title)));
   const seriesWrap = h('label', { class: 'field' }, h('span', {}, 'Серія'), seriesSel);
   const modelWrap = h('label', { class: 'field' }, h('span', {}, 'Модель (артикул виробника)'), h('input', { class: 'input', name: 'model', value: p.model || '' }));
+  const titleWrap = h('label', { class: 'field' }, h('span', {}, 'Повна назва на сторінці товару (необов\'язково)'), h('input', { class: 'input', name: 'title', value: p.title || '', maxlength: 120 }),
+    h('span', { class: 'hint' }, 'Порожньо: сайт складе її з розділу і назви.'));
   const funcWrap = h('label', { class: 'field' }, h('span', {}, 'Функції'),
     h('textarea', { class: 'input', name: 'functions', value: p.functions, placeholder: 'Охолодження: так;\nОбігрів: так;\nWi-Fi: так;' }),
     h('span', { class: 'hint' }, 'Кожна з нового рядка у форматі «Назва: так». На сайті показуються ті, де «так».'));
@@ -413,6 +441,8 @@ function openProduct(code) {
     syncPrice();
     const v = {
       name: String(f.get('name') || '').replace(/\s+/g, ' ').trim(),
+      title: String(f.get('title') || '').replace(/\s+/g, ' ').trim(),
+      model: String(f.get('model') || '').trim(),
       category: catSel.value,
       series: catOf(catSel.value).series.length ? seriesSel.value : null,
       stock: Math.round(num(f.get('stock') || 0)),
@@ -423,7 +453,7 @@ function openProduct(code) {
       // Перемкнули на долари: фіксовану ціну прибираємо
       priceUah: currency === 'uah' ? p.priceUah : 0,
     };
-    if (catOf(catSel.value).local) v.model = String(f.get('model') || '').trim() || v.name;
+    if (catOf(catSel.value).local) v.model ||= v.name;
     const problems = [];
     if (!v.name) problems.push('вкажи назву');
     if (Number.isNaN(v.stock) || v.stock < 0) problems.push('залишок має бути числом');
@@ -447,6 +477,7 @@ function openProduct(code) {
       h('label', { class: 'field' }, h('span', {}, 'Розділ'), catSel),
       seriesWrap),
     h('label', { class: 'field' }, h('span', {}, 'Назва'), h('input', { class: 'input', name: 'name', value: p.name, required: true, maxlength: 200, placeholder: 'CH-S09FTXF2-NG' })),
+    titleWrap,
     modelWrap,
     h('div', { class: 'grid3' },
       h('div', { class: 'field' }, h('span', {}, 'Ціна'), priceInput, seg, priceHint),
@@ -487,7 +518,7 @@ function openProduct(code) {
     creating ? null : h('button', { class: 'btn', type: 'button', onclick: () => {
       // Копія з тими самими характеристиками: найшвидше додати нову модель тієї ж серії
       dlg.close();
-      const copy = { ...p, code: state.nextCode++, name: `${p.name} (копія)`, hidden: true };
+      const copy = { ...p, code: state.nextCode++, name: `${p.name} (копія)`, title: '', model: '', hidden: true };
       state.added.push({ ...copy, local: Boolean(catOf(copy.category).local) });
       updateBar();
       renderList();
@@ -614,6 +645,7 @@ window.addEventListener('beforeunload', (e) => {
     const me = await api('/me');
     state.user = me.user;
     await load();
+    restoreDraft();
   } catch { state.user = null; }
   render();
 })();

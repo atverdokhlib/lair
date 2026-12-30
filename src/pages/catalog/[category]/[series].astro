@@ -9,7 +9,7 @@ import { categories, type Category, type Series } from '../../../lib/catalog';
 import { url } from '../../../lib/site';
 
 export function getStaticPaths() {
-  return categories.flatMap((c) => c.series.filter((s) => s.products.length).map((s) => ({ params: { category: c.slug, series: s.slug }, props: { c, s } })));
+  return categories.flatMap((c) => c.series.map((s) => ({ params: { category: c.slug, series: s.slug }, props: { c, s } })));
 }
 const { c, s } = Astro.props as { c: Category; s: Series };
 const pdf = s.products.find((p) => p.pdf)?.pdf;
@@ -32,8 +32,9 @@ const ld = {
       <img src={url(s.image)} alt={`LAir ${s.title}`} width="800" height="800" fetchpriority="high" class="mx-auto aspect-square w-full max-w-[420px] object-contain" />
     </header>
     <h2 class="mb-5 text-2xl font-bold sm:text-3xl">Моделі та ціни</h2>
-    <ProductGrid items={s.products} />
-    <CompareTable items={s.products} title={`Порівняння ${s.title}`} />
+    {s.products.length === 0
+      ? <p class="rounded-[14px] bg-paper-2 p-6 text-ink-2">Зараз моделей цієї серії немає в продажу. Залиште заявку, і ми підкажемо заміну.</p>
+      : <><ProductGrid items={s.products} /><CompareTable items={s.products} title={`Порівняння ${s.title}`} /></>}
     {s.extra && <p class="mt-6 max-w-3xl text-[15px] text-ink-2">{s.extra}</p>}
     <div class="mt-16"><ContactCta /></div>
   </div>

@@ -32,7 +32,7 @@ export default defineConfig({
     serialize(item) {
       const m = item.url.match(/\/articles\/([^/]+)\/$/);
       if (m && articleDates.has(m[1])) item.lastmod = new Date(articleDates.get(m[1])).toISOString();
-      else if (/\/articles\/$/.test(item.url) && latestArticle) item.lastmod = new Date(latestArticle).toISOString();
+      else if (/\/(articles|news)\/$/.test(item.url) && latestArticle) item.lastmod = new Date(latestArticle).toISOString();
       return item;
     },
   })],

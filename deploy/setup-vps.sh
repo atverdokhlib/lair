@@ -108,7 +108,7 @@ if [[ ! -f "$MAIL_ENV" ]]; then
   sed -e "s#^SITE_URL=.*#SITE_URL=https://$DOMAIN#" "$SRC/mail.env.example" > "$MAIL_ENV"
   chown root:root "$MAIL_ENV"
   chmod 600 "$MAIL_ENV"
-  echo "Створено $MAIL_ENV: впиши SMTP_PASS і перевір MAIL_TO (sudo nano $MAIL_ENV)"
+  echo "Створено $MAIL_ENV: впиши SMTP_HOST і SMTP_PASS, перевір MAIL_TO (sudo nano $MAIL_ENV)"
 else
   echo "$MAIL_ENV вже існує, не чіпаю"
 fi
@@ -180,13 +180,14 @@ systemctl enable --now lair-mailer-restart.path
 systemctl enable lair-mailer.service
 systemctl restart lair-mailer.service
 sleep 2
-if grep -qE '^SMTP_PASS=.+' "$MAIL_ENV"; then
-  bash "$SRC/mail-check.sh" || echo "Перевір налаштування в $MAIL_ENV і запусти: sudo $SRC/mail-check.sh"
+install -o root -g root -m 755 "$SRC/mail-check.sh" /usr/local/sbin/lair-mail-check
+if grep -qE '^SMTP_PASS=.+' "$MAIL_ENV" && grep -qE '^SMTP_HOST=.+' "$MAIL_ENV"; then
+  lair-mail-check || echo "Перевір налаштування в $MAIL_ENV і запусти: sudo lair-mail-check"
 else
-  echo "Пароль SMTP ще не вписано. Поки його немає, заявки з сайту НЕ надсилаються:"
-  echo "  sudo nano $MAIL_ENV        (рядок SMTP_PASS='...')"
+  echo "Сервер або пароль SMTP ще не вписано. Поки їх немає, листи НЕ надсилаються (заявки видно лише в адмінці):"
+  echo "  sudo nano $MAIL_ENV        (рядки SMTP_HOST=... і SMTP_PASS='...')"
   echo "  sudo systemctl restart lair-mailer"
-  echo "  sudo $SRC/mail-check.sh --test-mail"
+  echo "  sudo lair-mail-check --test-mail"
 fi
 
 step "AI-помічник"

@@ -3,7 +3,7 @@ import '../styles/global.css';
 import Icon from '../components/Icon.astro';
 import Assistant from '../components/Assistant.astro';
 import { SITE, INDEXABLE, url, jsonLdSafe } from '../lib/site';
-import { categories } from '../lib/catalog';
+import { shownCategories as categories } from '../lib/catalog';
 
 interface Props {
   title: string;
@@ -30,7 +30,8 @@ const nav = [
   { href: '/kody-pomylok/', label: 'Коди помилок' },
   { href: '/de-kupyty/', label: 'Де купити' },
   { href: '/about/', label: 'Про нас' },
-  { href: '/articles/', label: 'Статті' },
+  { href: '/news/', label: 'Новини' },
+  { href: '/articles/', label: 'Поради' },
   { href: '/contacts/', label: 'Контакти' },
 ];
 const org = {
@@ -75,7 +76,7 @@ const ld = [org, ...(Array.isArray(jsonLd) ? jsonLd : jsonLd ? [jsonLd] : [])];
     <meta name="twitter:image" content={ogImage} />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="sitemap" href={url('/sitemap-index.xml')} />
-    <link rel="alternate" type="application/rss+xml" title="Поради і статті" href={url('/articles/rss.xml')} />
+    <link rel="alternate" type="application/rss+xml" title="Новини і поради LAir" href={url('/articles/rss.xml')} />
     {ld.map((o) => <script type="application/ld+json" set:html={jsonLdSafe(o)} />)}
     {SITE.gaId && <script is:inline async src={`https://www.googletagmanager.com/gtag/js?id=${SITE.gaId}`}></script>}
     {SITE.gaId && <script is:inline define:vars={{ gaId: SITE.gaId }}>

@@ -1,0 +1,22 @@
+---
+import Page from '../../layouts/Page.astro';
+import PostCard from '../../components/PostCard.astro';
+import { isoDate, posts } from '../../lib/posts';
+import { SITE, url } from '../../lib/site';
+
+const list = await posts('news');
+const ld = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: `Новини ${SITE.name}`,
+  url: new URL(url('/news/'), Astro.site).href,
+  inLanguage: 'uk',
+  hasPart: list.map((a) => ({ '@type': 'NewsArticle', headline: a.data.title, url: new URL(url(`/articles/${a.id}/`), Astro.site).href, datePublished: isoDate(a.data.date) })),
+};
+---
+<Page title="Новини LAir: кліматична техніка і ринок" h1="Новини" crumb="Новини" description="Новини LAir щосереди: холодоагенти, енергоефективність, правила і технології кондиціювання та що це означає для власника техніки." jsonLd={ld}>
+  {list.length > 0
+    ? <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{list.map((a, i) => <PostCard post={a} eager={i < 3} />)}</div>
+    : <p class="text-ink-2">Тут скоро з'являться матеріали.</p>}
+  <p class="mt-8 text-[14px] text-mute">Нова новина виходить щосереди. Поради з вибору і догляду зібрано в розділі <a href={url('/articles/')} class="text-cold underline underline-offset-4">«Поради»</a>. <a href={url('/articles/rss.xml')} class="text-cold underline underline-offset-4">RSS-стрічка</a>.</p>
+</Page>

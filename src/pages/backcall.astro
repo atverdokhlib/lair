@@ -54,6 +54,7 @@ const names = Object.fromEntries(products.map((p) => [p.slug, p.name]));
       const email = String(f.get('email') || '').trim();
       if (!name || !message) return showErr("Заповніть ім'я та повідомлення.");
       if (!phone) return showErr('Вкажіть коректний номер телефону, наприклад 067 123 45 67.');
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return showErr('Перевірте електронну адресу або залиште поле порожнім.');
       if (isBot(form)) return showErr('Спробуйте ще раз за кілька секунд.');
       if (!hasMail()) {
         const body = `Ім'я: ${name}\nТелефон: ${phone}\n${email ? `Пошта: ${email}\n` : ''}\n${message}`;

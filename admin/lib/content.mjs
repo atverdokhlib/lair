@@ -2,6 +2,7 @@
 // Чисті функції: розбір, перевірка і запис файлів у тому форматі, який читає сайт
 // (схема статей: src/content.config.ts, банери: src/components/PromoBanners.astro).
 import { parse as parseYaml } from 'yaml';
+import { noLongDash } from '../../src/data/items.mjs';
 import { ValidationError } from './catalog.mjs';
 
 export const ARTICLES_DIR = 'src/content/articles';
@@ -16,7 +17,9 @@ const LINK_RE = /^(\/[^\s"'<>]*|https:\/\/[^\s"'<>]+)$/;
 const IMAGE_RE = /^\/img\/[\w./-]+\.(webp|jpg|jpeg|png|svg)$/;
 
 const text = (v, max, name, { required = false, min = 0 } = {}) => {
-  const s = String(v ?? '').replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ').trim();
+  // Поля в один рядок: перенос рядка зламав би YAML статті і зупинив збірку сайту
+  let s = String(v ?? '').replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').replace(/ +/g, ' ').trim();
+  s = noLongDash(s);
   if (required && !s) fail(`Заповни поле «${name}»`);
   if (s && s.length < min) fail(`«${name}»: щонайменше ${min} символів (зараз ${s.length})`);
   if (s.length > max) fail(`«${name}»: до ${max} символів (зараз ${s.length})`);
@@ -53,6 +56,7 @@ export function parseArticle(raw) {
       imageAlt: String(data.imageAlt ?? ''),
       category: String(data.category ?? ''),
       series: Array.isArray(data.series) ? data.series.map(String) : [],
+      kind: data.kind === 'news' ? 'news' : 'article',
       draft: data.draft === true,
     },
     body: m[2].replace(/^\s*\n/, '').replace(/\s+$/, ''),
@@ -65,7 +69,7 @@ export function cleanArticle(input, categories) {
   if (!SLUG_RE.test(slug) || slug.length > 80) fail('Адреса статті: латиниця, цифри і дефіси, до 80 символів (наприклад, yak-vybraty-kondytsioner)');
   const d = input.data || {};
   const out = {
-    title: text(d.title, 90, 'Заголовок', { required: true }),
+    title: text(d.title, 70, 'Заголовок', { required: true, min: 15 }),
     description: text(d.description, 170, 'Опис для Google', { required: true, min: 70 }),
     excerpt: text(d.excerpt, 300, 'Анонс', { required: true }),
     date: date(d.date, 'Дата', true),
@@ -74,13 +78,15 @@ export function cleanArticle(input, categories) {
     imageAlt: text(d.imageAlt, 150, 'Опис фото'),
     category: String(d.category ?? '').trim(),
     series: Array.isArray(d.series) ? [...new Set(d.series.map((s) => String(s).trim()).filter(Boolean))] : [],
+    kind: d.kind === 'news' ? 'news' : 'article',
     draft: d.draft === true,
   };
   if (out.category) {
     const c = categories.find((x) => x.slug === out.category) ?? fail(`Немає розділу ${out.category}`);
     for (const s of out.series) if (!(c.series || []).some((x) => x.slug === s)) fail(`Немає серії ${s} у розділі «${c.title}»`);
   } else out.series = [];
-  const body = String(input.body ?? '').replace(/\r\n?/g, '\n').replace(/\s+$/, '');
+  // Заголовок сторінки один: «# Текст» у статті стає підзаголовком
+  const body = noLongDash(String(input.body ?? '').replace(/\r\n?/g, '\n').replace(/\s+$/, '')).replace(/^# /gm, '## ');
   if (!body.trim()) fail('Напиши текст статті');
   if (body.length > 100_000) fail('Текст завеликий (до 100 000 символів)');
   // Межа файлу --- у тексті зламала б розбір
@@ -98,6 +104,7 @@ export function serializeArticle({ data, body }) {
     `excerpt: ${q(data.excerpt)}`,
     `date: ${data.date}`,
   ];
+  if (data.kind === 'news') lines.push('kind: news');
   if (data.updated) lines.push(`updated: ${data.updated}`);
   if (data.image) lines.push(`image: ${data.image}`);
   if (data.imageAlt) lines.push(`imageAlt: ${q(data.imageAlt)}`);

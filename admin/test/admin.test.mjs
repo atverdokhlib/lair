@@ -104,6 +104,27 @@ test('додавання товару в серію і в локальний р�
   assert.equal(nextCode(d, categories), code + 2);
 });
 
+test('повна назва, модель, інструкція і постійна адреса товару', () => {
+  const d = fresh();
+  const list = d.catalog.categories['kategoriia-a']['seriia-1'];
+  list[0].pdf = '/docs/manual.pdf';
+  const code = nextCode(d, categories);
+  applyChanges(d, categories, { add: [{ code, set: { name: 'Модель НОВА', category: 'kategoriia-a', series: 'seriia-1', title: 'Повна \u2014 назва', model: 'AB-1' } }] });
+  const m = list.find((x) => x.code === code);
+  assert.equal(m.title, 'Повна - назва');
+  assert.equal(m.model, 'AB-1');
+  assert.equal(m.pdf, '/docs/manual.pdf', 'інструкція серії');
+  const slug = m.slug;
+  assert.ok(slug);
+  applyChanges(d, categories, { update: [{ code, set: { name: 'Інша назва', title: '', model: '' } }] });
+  assert.equal(m.slug, slug, 'перейменування не змінює адресу');
+  assert.equal('title' in m, false);
+  assert.equal('model' in m, false);
+  applyChanges(d, categories, { add: [{ code: code + 1, set: { name: 'Модель НОВА', category: 'kategoriia-a', series: 'seriia-1' } }] });
+  assert.notEqual(list.find((x) => x.code === code + 1).slug, slug);
+  assert.throws(() => applyChanges(d, categories, { update: [{ code, set: { pdf: '/docs/../x.pdf' } }] }), ValidationError);
+});
+
 test('видалення, перенесення в іншу серію, помилки введення', () => {
   const d = fresh();
   const s1 = d.catalog.categories['kategoriia-a']['seriia-1'];
@@ -418,6 +439,30 @@ test('статті: розбір і запис у тому ж форматі, п
   // Апостроф у заголовку не ламає YAML
   const q = serializeArticle(cleanArticle({ ...ok, data: { ...ok.data, title: "Обслуговування: м'який старт" } }, categories));
   assert.equal(parseArticle(q).data.title, "Обслуговування: м'який старт");
+});
+
+test('статті: переноси рядків, довгі тире, тип «новина»', () => {
+  const base = { slug: 'novyna', data: { title: 'Новина\nпро \u2014 R32: "що" змінилось', description: 'Рядок один\nрядок два: правила 2025\u20132027 і що вони означають для власника кондиціонера.', excerpt: 'А\n---\nБ', date: '2026-12-30', imageAlt: 'x\ny', kind: 'news' }, body: '# Заголовок\n\nТекст \u2014 тире' };
+  const c = cleanArticle(base, categories);
+  const back = parseArticle(serializeArticle(c));
+  assert.equal(back.data.title, 'Новина про - R32: "що" змінилось');
+  assert.match(back.data.description, /рядок два: правила 2025-2027/);
+  assert.equal(back.data.kind, 'news');
+  assert.equal(back.data.imageAlt, 'x y');
+  assert.equal(back.body, '## Заголовок\n\nТекст - тире');
+  assert.throws(() => cleanArticle({ ...base, data: { ...base.data, title: 'Коротко' } }, categories), /щонайменше 15/);
+});
+
+test('відкат найпершого коміту сайту не видаляє каталог', async () => {
+  const repos = { 'o/main': repoWith() };
+  const gh = fakeGitHub(repos);
+  const store = createStore({ gh, categories, targets: [{ repo: 'o/main', name: 'main' }], processImage: async (b) => b, log: { warn() {} } });
+  await store.save({ settings: { rate: 44, installPrice: 8500 } }, {}, 'andy');
+  const [c] = (await store.history()).items;
+  const read = gh.read;
+  gh.read = async (repo, path, ref) => (ref && ref !== 'main' ? null : read(repo, path, ref)); // до цієї зміни файлу не було
+  await assert.rejects(store.rollback(c.sha, 'andy'), /не можна відкотити/);
+  assert.ok(repos['o/main'].files['src/data/settings.json']);
 });
 
 test('банери: перевірка посилань, сайтів і дат', () => {

@@ -23,6 +23,12 @@ if [[ "${1:-}" == "--list" ]]; then
   exit 0
 fi
 
+# Чекаємо на збірку, яка вже йде: інакше вона завершиться після відкату і поверне зламану версію
+exec 9>"${APP_DIR:-/opt/lair}/.deploy.lock"
+flock -w 900 9 || { echo "Збірка йде довше за 15 хвилин, спробуй ще раз." >&2; exit 1; }
+current="$(basename "$(readlink -f "$web_root/current")")"
+mapfile -t all < <(find "$releases" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -r)
+
 target="${1:-}"
 if [[ -z "$target" ]]; then
   for i in "${!all[@]}"; do

@@ -37,7 +37,7 @@ const ld = {
   <div class="container-x">
     <Breadcrumbs items={crumbs} />
     <h1 class="text-[1.45rem] leading-snug font-bold [overflow-wrap:anywhere] sm:text-[2rem]">{p.displayName}</h1>
-    <p class="mt-1.5 text-[13px] text-mute">{p.model ? `Модель: ${p.model}` : `Код товару: ${p.code}`}{p.seriesTitle && <> · Серія <a href={url(`/catalog/${cat.slug}/${p.seriesSlug}/`)} class="text-cold hover:underline">{p.seriesTitle}</a></>}</p>
+    <p class="mt-1.5 text-[13px] text-mute">{p.model ? `Модель: ${p.model}` : `Код товару: ${p.code}`}{p.seriesTitle && <> · Серія <a href={url(`/catalog/${cat.slug}/${p.seriesSlug}/`)} class="text-cold underline underline-offset-4">{p.seriesTitle}</a></>}</p>
 
     <div class="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-[1.15fr_1fr] lg:gap-10">
       <div class="min-w-0">

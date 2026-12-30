@@ -2450,6 +2450,20 @@ document.addEventListener('DOMContentLoaded', () => {
   // Render specs table on load
   renderSpecsTable()
 })
+
+// Готова панель має свою товщину: ставимо її разом з матеріалом, інакше тепловтрати рахуються неправильно
+;(() => {
+  const PANEL_MM = { 'sandwich-panel': 80, 'sandwich-100': 100, 'sandwich-120': 120 }
+  document.addEventListener('change', (e) => {
+    const sel = e.target
+    if (!sel.matches || !sel.matches('select.mat')) return
+    const card = sel.closest('.surface-card, .surf-card')
+    const th = card && card.querySelector('.thick')
+    if (!th) return
+    if (PANEL_MM[sel.value]) { th.disabled = false; th.value = PANEL_MM[sel.value]; sel.dataset.panel = '1' }
+    else if (sel.dataset.panel) { th.value = 200; delete sel.dataset.panel }
+  }, true)
+})()
 </script>
 </body>
 </html>

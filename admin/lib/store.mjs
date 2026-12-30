@@ -268,6 +268,9 @@ export function createStore({ gh, targets, branch = 'main', categories, processI
     const main = targets[0];
     const before = {};
     for (const f of plan.files) before[f.path] = await gh.read(main.repo, f.path, plan.parent);
+    // Перша версія сайту: до неї цих файлів не було, а без них сайт не збереться. Видаляти відкатом можна лише статті.
+    const gone = plan.files.filter((f) => before[f.path] == null && !f.path.startsWith(`${ARTICLES_DIR}/`));
+    if (gone.length) fail(`Цю зміну не можна відкотити: до неї на сайті ще не було даних (${gone.map((f) => f.label).join(', ')})`);
     return lock(() => commitEach(async () => ({
       files: plan.files.map((f) => ({ path: f.path, content: before[f.path] })),
       lines: [`відкат зміни «${plan.title}» (${plan.who}, ${plan.date.slice(0, 10)})`, ...plan.files.map((f) => `повернуто: ${f.label}`)],

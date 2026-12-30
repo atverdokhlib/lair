@@ -387,20 +387,20 @@ function counter(input, min, max) {
 
 function openArticle(a, cats) {
   const creating = !a;
-  const d = a ? { ...a.data } : { title: '', description: '', excerpt: '', date: today(), updated: '', image: '', imageAlt: '', category: '', series: [], draft: false };
+  const d = a ? { ...a.data } : { title: '', description: '', excerpt: '', date: today(), updated: '', image: '', imageAlt: '', category: '', series: [], kind: 'article', draft: false };
   let upload = null;
   let slugTouched = !creating;
   const err = h('p', { class: 'error hidden', role: 'alert' });
   const showErr = (m) => { err.textContent = m; err.classList.remove('hidden'); err.scrollIntoView({ block: 'nearest' }); };
   const inp = (name, value, attrs = {}) => h('input', { class: 'input', name, value: value ?? '', ...attrs });
-  const title = inp('title', d.title, { maxlength: 120, required: true, placeholder: 'Як обрати товар: 5 питань перед покупкою' });
+  const title = inp('title', d.title, { maxlength: 70, required: true, placeholder: 'Як обрати товар: 5 питань перед покупкою' });
   const slug = inp('slug', a?.slug || '', { disabled: !creating, placeholder: 'yak-vybraty-kondytsioner', pattern: '[a-z0-9-]+' });
   slug.addEventListener('input', () => { slugTouched = true; });
   title.addEventListener('input', () => { if (!slugTouched) slug.value = slugify(title.value); });
   const desc = h('textarea', { class: 'input short', name: 'description', value: d.description, placeholder: 'Опис для Google: про що стаття і яку проблему вирішує' });
   const excerpt = h('textarea', { class: 'input short', name: 'excerpt', value: d.excerpt, placeholder: 'Анонс на 1-2 речення для картки статті' });
   const body = h('textarea', { class: 'input tall', name: 'body', value: a?.body || '', placeholder: 'Вступ: 2-3 речення з відповіддю на головне питання.\n\n## Підзаголовок\n\nТекст. **Жирний**, [посилання на каталог](/catalog/nastinni-kondytsionery/).\n\n- пункт списку\n- ще пункт' });
-  const img = h('img', { src: d.image || '/img/site/interior.svg', alt: '' });
+  const img = h('img', { src: d.image || '/img/site/interior-1.webp', alt: '' });
   const catSel = h('select', { class: 'input', name: 'category' }, h('option', { value: '' }, 'Без товарів під статтею'), cats.map((c) => h('option', { value: c.slug, selected: d.category === c.slug }, c.title)));
   const seriesBox = h('div', { class: 'checks' });
   const fillSeries = () => {
@@ -409,10 +409,12 @@ function openArticle(a, cats) {
     seriesBox.parentElement?.classList.toggle('hidden', !c?.series?.length);
   };
   catSel.addEventListener('change', fillSeries);
+  const kindSel = h('select', { class: 'input', name: 'kind' }, [['article', 'Порада (розділ «Поради»)'], ['news', 'Новина (розділ «Новини»)']].map(([v, t]) => h('option', { value: v, selected: (d.kind || 'article') === v }, t)));
   const draft = h('input', { type: 'checkbox', checked: d.draft });
 
   const dlg = modal(creating ? 'Нова стаття' : 'Стаття', [
-    h('label', { class: 'field' }, h('span', {}, 'Заголовок'), title, counter(title, 0, 90)),
+    h('label', { class: 'field' }, h('span', {}, 'Заголовок'), title, counter(title, 15, 70)),
+    h('label', { class: 'field' }, h('span', {}, 'Тип'), kindSel),
     h('label', { class: 'field' }, h('span', {}, 'Адреса сторінки'), slug, h('span', { class: 'hint' }, creating ? 'Латиницею через дефіс. Після публікації адресу краще не змінювати.' : 'Адресу опублікованої статті змінити не можна.')),
     h('div', { class: 'grid2' },
       h('label', { class: 'field' }, h('span', {}, 'Дата'), inp('date', d.date, { type: 'date' })),
@@ -432,12 +434,12 @@ function openArticle(a, cats) {
       h('label', { class: 'field' }, h('span', {}, 'Товари під статтею'), catSel),
       h('div', { class: 'field' }, h('span', {}, 'Лише серії'), seriesBox)),
     h('label', { class: 'field' }, h('span', {}, 'Текст статті (Markdown)'), body,
-      h('span', { class: 'hint' }, '## Підзаголовок, **жирний**, - список, [текст](/catalog/...) для посилань. Без назви міста і цін у тексті (статті спільні для Львова й Тернополя). Замість довгого тире пиши дефіс.')),
+      h('span', { class: 'hint' }, '## Підзаголовок, **жирний**, - список, [текст](/catalog/...) для посилань. Без цін у тексті: вони змінюються. Замість довгого тире пиши дефіс.')),
     h('label', { class: 'switch' }, draft, 'Чернетка (не показувати на сайті)'),
     err,
   ], (close) => [
     creating ? null : h('button', { class: 'btn btn-danger', type: 'button', onclick: async (e) => {
-      if (!confirm(`Видалити статтю «${d.title}» з обох сайтів?`)) return;
+      if (!confirm(`Видалити статтю «${d.title}» з сайту?`)) return;
       e.target.disabled = true;
       try {
         const r = await api('/articles/delete', { slug: a.slug });
@@ -455,7 +457,7 @@ function openArticle(a, cats) {
         data: {
           title: title.value, description: desc.value, excerpt: excerpt.value, date: val('date'), updated: val('updated'),
           image: upload ? `upload:${upload.id}` : d.image, imageAlt: val('imageAlt'), category: catSel.value,
-          series: [...seriesBox.querySelectorAll('input:checked')].map((x) => x.value), draft: draft.checked,
+          series: [...seriesBox.querySelectorAll('input:checked')].map((x) => x.value), kind: kindSel.value, draft: draft.checked,
         },
         body: body.value,
       };

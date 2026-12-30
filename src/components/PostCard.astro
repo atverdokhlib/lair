@@ -1,0 +1,16 @@
+---
+// Картка новини або статті: головна, /news/, /articles/.
+import { isoDate, longDate, type Post } from '../lib/posts';
+import { url } from '../lib/site';
+interface Props { post: Post; heading?: 'h2' | 'h3'; eager?: boolean }
+const { post, heading: H = 'h2', eager = false } = Astro.props;
+const d = post.data;
+---
+<a href={url(`/articles/${post.id}/`)} class="card group overflow-hidden transition-colors hover:border-cold">
+  <img src={url(d.image)} alt="" loading={eager ? 'eager' : 'lazy'} width="600" height="375" class="aspect-[16/10] w-full bg-white object-cover" />
+  <div class="p-5">
+    <p class="text-[13px] text-mute">{d.kind === 'news' ? 'Новина' : 'Порада'} · <time datetime={isoDate(d.date)}>{longDate(d.date)}</time></p>
+    <H class="mt-1 text-lg font-bold text-ink group-hover:text-cold">{d.title}</H>
+    <p class="mt-2 text-sm text-ink-2">{d.excerpt}</p>
+  </div>
+</a>

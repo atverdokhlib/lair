@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    # Щодня після півночі за Києвом: банери з датами «з/до» вмикаються і вимикаються вчасно
+    - cron: '10 22 * * *'
 
 permissions:
   contents: read
@@ -44,6 +47,9 @@ jobs:
         run: npm ci --no-audit --no-fund && npm test
       - run: npm run build
       - run: npm test
+        env:
+          # Довгий заголовок чи тире з адмінки: попередження, а не зупинка публікації. Биті сторінки зупиняють завжди.
+          CONTENT_WARN: '1'
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

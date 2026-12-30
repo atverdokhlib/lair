@@ -3,7 +3,7 @@ import localItems from '../data/local-items.json';
 import { categories as CATS, slugify } from '../data/categories.mjs';
 export { slugify };
 import { isAccessory, SITE } from './site';
-import { isVisible, uahOf } from '../data/items.mjs';
+import { cardOf, isVisible, sizeOf, uahOf } from '../data/items.mjs';
 
 export interface Spec { label: string; value: string }
 export interface Product {
@@ -64,21 +64,29 @@ function localData(key: string): Record<string, any[]> {
   return out;
 }
 
+/** «Lito Inverter AIR-L09ILI» → «Кондиціонер LAir Lito Inverter AIR-L09ILI». */
+function fullName(name: string, noun: string): string {
+  const n = name.charAt(0).toUpperCase() + name.slice(1);
+  if (!noun || n.toLowerCase().startsWith(noun.toLowerCase())) return n;
+  return `${noun} ${n.toLowerCase().includes(SITE.brand.toLowerCase()) ? '' : `${SITE.brand} `}${n}`;
+}
+
 const used = new Set<string>();
 const all: Product[] = [];
 
 export const categories: Category[] = CATS.map((c: any) => {
   const data = c.local ? localData(c.local) : (raw as any).categories[c.slug] || {};
   const build = (m: any, series: any | null): Product => {
-    let slug = slugify(m.name);
+    // slug у даних постійний: після перейменування товару його адреса не змінюється
+    let slug: string = m.slug || slugify(m.name);
     if (used.has(slug)) slug = `${slug}-${m.code}`;
     used.add(slug);
     const specs = parseLines(m.description || '');
     const local = Boolean(c.local);
     const p: Product = {
       id: String(m.id ?? m.code), code: m.code, name: m.name, slug,
-      // Повна назва для заголовків: поле title товару, інакше назва з великої літери
-      displayName: m.title || m.name.charAt(0).toUpperCase() + m.name.slice(1),
+      // Повна назва для заголовків: поле title товару, інакше «Кондиціонер LAir <назва>»
+      displayName: m.title || fullName(m.name, c.noun),
       apiCategory: m.category ?? c.slug, apiSubcategory: m.subcategory ?? series?.slug ?? '',
       categorySlug: c.slug, categoryTitle: c.title,
       seriesSlug: series?.slug ?? null, seriesTitle: series?.title ?? null, seriesApi: series?.api ?? null,
@@ -89,10 +97,9 @@ export const categories: Category[] = CATS.map((c: any) => {
       pdf: m.pdf ?? series?.pdf ?? null,
       image: m.image || SITE.placeholder,
       local,
-      model: m.model ?? null, size: m.size ?? null,
+      model: m.model ?? null, size: sizeOf(specs),
       about: m.about ?? [],
-      // Ключові параметри на картці: поле card товару ([[назва, значення], ...]) або перші 3 характеристики
-      cardSpecs: Array.isArray(m.card) && m.card.length ? m.card : specs.filter((x) => x.value).slice(0, 3).map((x) => [x.label, x.value] as [string, string]),
+      cardSpecs: cardOf(specs, m.card) as [string, string][],
     };
     all.push(p);
     return p;
@@ -107,6 +114,9 @@ export const categories: Category[] = CATS.map((c: any) => {
 });
 
 export const products = all;
+/** Розділи й серії, у яких зараз є товари: для меню і головної. Сторінки порожніх розділів лишаються, щоб старі посилання працювали. */
+export const shownCategories: Category[] = categories.filter((c) => c.products.length).map((c) => ({ ...c, series: c.series.filter((s) => s.products.length) }));
+export const minPrice = (list: Product[]) => { const n = list.map((p) => p.price).filter((x) => x > 0); return n.length ? Math.min(...n) : 0; };
 export const fetchedAt: string = (raw as any).fetchedAt ?? '';
 
 export function byPrice(a: Product, b: Product) {

@@ -23,7 +23,7 @@
    curl -fsSL https://raw.githubusercontent.com/atverdokhlib/lair/main/deploy/setup-vps.sh \
      | sudo DOMAIN=lair.com.ua EMAIL=твоя@пошта bash
    ```
-3. **Пошта для заявок:** впиши пароль SMTP у `/etc/lair-mail.env` і перевір `sudo /opt/lair/src/deploy/mail-check.sh --test-mail`. Деталі в [MAIL.md](MAIL.md).
+3. **Пошта для заявок:** впиши пароль SMTP у `/etc/lair-mail.env` і перевір `sudo lair-mail-check --test-mail`. Деталі в [MAIL.md](MAIL.md).
 4. **AI-помічник** (необов'язково): ключ у `/etc/lair-chat.env`, деталі в [CHAT.md](CHAT.md).
 5. **Перевірка:** відкрий https://lair.com.ua, форму заявки і помічника.
 6. **Готово.** Сайт сам оновлюється протягом 10 хвилин після коміту в `main`.

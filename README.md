@@ -6,7 +6,8 @@
 
 - Каталог із характеристиками, порівнянням моделей серії, інструкціями PDF і заявкою на модель.
 - Підбір кондиціонера за площею, калькулятор холодильної камери.
-- Коди помилок Master і Lito з пошуком, гарантія, партнери, статті, пошук у шапці.
+- Коди помилок Master і Lito з пошуком, гарантія, партнери, пошук у шапці.
+- Новини щосереди (`/news/`), поради (`/articles/`), RSS.
 - AI-помічник ([docs/CHAT.md](docs/CHAT.md)): на GitHub Pages відповідає з довідника сайту, з сервером `chat/` через Claude.
 - SEO: canonical, sitemap, JSON-LD (Product, ItemList, FAQPage, BlogPosting), Open Graph, `llms.txt`, перенаправлення зі старих адрес WordPress. Індексація відкрита лише на `lair.com.ua`.
 
@@ -21,7 +22,7 @@ src/data/errors.mjs        коди помилок
 src/data/faq.mjs           часті питання
 src/data/legacy.mjs        старі адреси WordPress
 src/lib/advise.mjs         формула підбору потужності
-src/content/articles/      статті в Markdown (docs/ARTICLES.md)
+src/content/articles/      новини і поради в Markdown (docs/ARTICLES.md)
 public/docs/               інструкції PDF
 chat/ mailer/ admin/       сервіси для сервера: AI, пошта, адмінка
 deploy/                    VPS: встановлення, збірка, відкат, nginx, systemd

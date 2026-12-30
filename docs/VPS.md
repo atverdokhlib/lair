@@ -159,7 +159,27 @@ sudo cp /opt/lair/src/deploy/systemd/lair-* /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now lair-build.timer lair-pull.timer
 
-# 7. HTTPS (після того, як DNS вказує на сервер)
+# 7. Пошта для заявок: SMTP_HOST, SMTP_PASS, MAIL_TO (docs/MAIL.md)
+sudo install -m 600 /opt/lair/src/deploy/mail.env.example /etc/lair-mail.env
+sudo nano /etc/lair-mail.env
+sudo install -m 755 /opt/lair/src/deploy/mail-check.sh /usr/local/sbin/lair-mail-check
+sudo systemctl enable --now lair-mailer-restart.path lair-mailer.service
+sudo lair-mail-check --test-mail
+
+# 8. AI-помічник: ANTHROPIC_API_KEY (docs/CHAT.md), без нього працює довідковий режим
+sudo install -m 600 /opt/lair/src/deploy/chat.env.example /etc/lair-chat.env
+sudo nano /etc/lair-chat.env
+echo 'CHAT_ENDPOINT=/api/chat' | sudo tee -a /etc/lair.env      # лише коли ключ вписано
+sudo systemctl enable --now lair-chat-restart.path lair-chat.service
+
+# 9. Адмінка: GITHUB_TOKEN і ADMIN_USERS (docs/ADMIN.md)
+sudo install -m 600 /opt/lair/src/deploy/admin.env.example /etc/lair-admin.env
+sudo systemctl start lair-build                                # ставить адмінку, коли є цей файл
+sudo -u lair node /opt/lair/admin-app/admin/passwd.mjs admin   # рядок для ADMIN_USERS
+sudo nano /etc/lair-admin.env
+sudo systemctl enable --now lair-admin-restart.path lair-admin-rebuild.path lair-admin.service
+
+# 10. HTTPS (після того, як DNS вказує на сервер)
 sudo certbot --nginx -d lair.com.ua -d www.lair.com.ua --redirect -m твоя@пошта --agree-tos -n
 ```
 
@@ -294,15 +314,15 @@ sudo certbot renew --dry-run
 
 Workflow `.github/workflows/deploy.yml` і далі публікує копію на `atverdokhlib.github.io/lair/`. Щоб пошуковики не бачили дві різні адреси, після переїзду на VPS обери одне:
 
-- вимкнути Pages: Settings → Pages → Source: None, і вимкнути workflow (Actions → Deploy to GitHub Pages → Disable); або
-- залишити Pages як резервну копію, але задати в Settings → Secrets and variables → Actions → Variables `SITE_URL=https://lair.com.ua`, тоді canonical на копії вказуватиме на основний домен.
+- вимкнути Pages: Settings → Pages → Unpublish site, і вимкнути workflow (Actions → Deploy to GitHub Pages → Disable); або
+- нічого не робити: копія на `github.io` сама закрита від пошуковиків (`noindex`), поки її адреса не `lair.com.ua`. Змінну `SITE_URL=https://lair.com.ua` для копії не задавай: сторінки під `/lair/` стануть відкритими для індексації з неправильними адресами.
 
 ## 10. Типові проблеми
 
 | Симптом | Причина і рішення |
 |---|---|
 | "Забагато переспрямувань" / `ERR_TOO_MANY_REDIRECTS`, `curl -I https://домен/` дає 301 на ту саму адресу | Cloudflare у режимі SSL Flexible. Переключи SSL/TLS → Overview → Full (strict) і зроби Purge Everything (див. розділ 3). Перевіряй у приватній вкладці. |
-| Форма пише "Не вдалося надіслати" | Не працює поштовий сервіс: `sudo /opt/lair/src/deploy/mail-check.sh`, `journalctl -u lair-mailer -n 50` (див. docs/MAIL.md). |
+| Форма пише "Не вдалося надіслати" | Не працює поштовий сервіс: `sudo lair-mail-check`, `journalctl -u lair-mailer -n 50` (див. docs/MAIL.md). |
 | Помилка Cloudflare 526 або 525 | Cloudflare у Full (strict), а на сервері немає дійсного сертифіката. Тимчасово сіра хмарка, `sudo certbot --nginx -d lair.com.ua -d www.lair.com.ua --redirect`, потім знову помаранчева. |
 | `Помилка: у /etc/nginx вже є сайт з доменом` | На сервері вже налаштований інший сайт з цим доменом (наприклад, старий). Перевір `grep -rn lair.com.ua /etc/nginx`, вимкни старий конфіг або запусти з `FORCE=1`. |
 | certbot: `Timeout during connect` / `NXDOMAIN` | DNS ще не оновився або порт 80 закритий у фаєрволі хостера. Перевір `dig +short`, відкрий 80/443 у панелі хостера і повтори команду certbot. |

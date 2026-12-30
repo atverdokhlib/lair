@@ -1,7 +1,8 @@
 // Робота з даними каталогу сайту: src/data/catalog.json (ціна в USD за курсом або фіксована в грн),
 // src/data/local-items.json (локальний розділ, ціна в грн) і src/data/settings.json (курс, ціна послуги).
 // Чисті функції без мережі й диска: їх перевіряють тести і викликає store.mjs.
-import { isVisible, uahOf } from '../../src/data/items.mjs';
+import { isVisible, noLongDash, uahOf } from '../../src/data/items.mjs';
+import { slugify } from '../../src/data/categories.mjs';
 
 export const FILES = {
   catalog: 'src/data/catalog.json',
@@ -51,7 +52,9 @@ export function listProducts(data, categories) {
     const push = (m, seriesSlug) => out.push({
       code: m.code,
       name: m.name,
-      model: m.model ?? null,
+      model: m.model ?? '',
+      title: m.title ?? '',
+      pdf: m.pdf ?? null,
       category: c.slug,
       series: seriesSlug,
       local: Boolean(c.local),
@@ -110,7 +113,7 @@ const num = (v, label, { int = false, max = MAX_PRICE } = {}) => {
 const text = (v, label, max = MAX_TEXT) => {
   if (typeof v !== 'string') fail(`${label}: має бути текст`);
   // Керівні символи прибираємо, переноси рядків лишаємо
-  const s = v.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '');
+  const s = noLongDash(v.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ''));
   if (s.length > max) fail(`${label}: задовгий текст`);
   return s;
 };
@@ -118,6 +121,11 @@ const name = (v) => {
   const s = text(v, 'Назва', MAX_NAME).replace(/\s+/g, ' ').trim();
   if (!s) fail('Назва не може бути порожньою');
   return s;
+};
+const pdfPath = (v) => {
+  if (v == null || v === '') return null;
+  if (typeof v !== 'string' || !/^\/docs\/[\w.-]+\.pdf$/i.test(v) || v.includes('..')) fail('Інструкція: шлях виду /docs/nazva.pdf');
+  return v;
 };
 const imagePath = (v) => {
   if (typeof v !== 'string' || !/^\/img\/[\w./-]+\.(webp|jpe?g|png|svg)$/i.test(v) || v.includes('..')) fail('Фото: невірний шлях');
@@ -130,6 +138,8 @@ export function cleanFields(set, { local }) {
   if (set == null || typeof set !== 'object') fail('Немає даних товару');
   if ('name' in set) out.name = name(set.name);
   if ('model' in set) out.model = text(set.model ?? '', 'Модель', MAX_NAME).trim();
+  if ('title' in set) out.title = text(set.title ?? '', 'Повна назва', 120).replace(/\s+/g, ' ').trim();
+  if ('pdf' in set) out.pdf = pdfPath(set.pdf);
   if ('priceUsd' in set) {
     if (local) fail('У цьому розділі ціна тільки в грн');
     out.priceUsd = num(set.priceUsd, 'Ціна, $');
@@ -149,7 +159,10 @@ export function cleanFields(set, { local }) {
 /** Записує поля в об'єкт товару у форматі файлу. */
 function assign(item, f, { local }) {
   for (const k of ['name', 'priceUsd', 'stock', 'description', 'functions']) if (k in f) item[k] = f[k];
-  if ('model' in f && local) item.model = f.model || item.name;
+  if ('model' in f) { if (f.model || local) item.model = f.model || item.name; else delete item.model; }
+  // Порожня повна назва: сайт складе її сам з розділу і назви
+  if ('title' in f) { if (f.title) item.title = f.title; else delete item.title; }
+  if ('pdf' in f) { if (f.pdf) item.pdf = f.pdf; else delete item.pdf; }
   if ('priceUah' in f) {
     if (f.priceUah > 0 || local) item.priceUah = f.priceUah;
     else delete item.priceUah;
@@ -159,6 +172,13 @@ function assign(item, f, { local }) {
     else delete item.hidden;
   }
   if ('image' in f) item.image = imagePath(f.image);
+}
+
+/** Постійна адреса товару: перейменування її не змінює, тому старі посилання працюють. */
+function freeSlug(name, code, data) {
+  const taken = new Set(Object.values(data.catalog.categories || {}).flatMap((c) => Object.values(c)).flat().map((m) => m.slug || slugify(m.name)));
+  const s = slugify(name) || String(code);
+  return taken.has(s) ? `${s}-${code}` : s;
 }
 
 function newItem(f, b, code, data) {
@@ -176,10 +196,12 @@ function newItem(f, b, code, data) {
   const sibling = b.list[0] || Object.values(data.catalog.categories?.[cat.slug] || {}).flat()[0];
   const s = cat.series?.find((x) => x.slug === f.series);
   return {
-    id: `admin-${code}`, code, name: f.name,
+    id: `admin-${code}`, code, name: f.name, slug: freeSlug(f.name, code, data),
+    // Інструкція в серії спільна: нова модель отримує ту саму
+    ...(b.list[0]?.pdf ? { pdf: b.list[0].pdf } : {}),
     category: sibling?.category ?? cat.products ?? cat.title,
     subcategory: s ? s.api ?? s.title : sibling?.subcategory ?? cat.products ?? '',
-    priceUsd: 0, stock: 0, weight: null, manufacturer: '',
+    priceUsd: 0, stock: 0, weight: null, manufacturer: sibling?.manufacturer ?? '',
     functions: '', description: '', image: '/img/site/no-photo.svg',
   };
 }

@@ -81,7 +81,8 @@ main() {
   # Атомарне перемикання: nginx завжди бачить або стару, або нову версію повністю
   ln -sfn "$release" "$web_root/current.tmp"
   mv -Tf "$web_root/current.tmp" "$web_root/current"
-  rm -f "$web_root/HOLD"
+  # Сюди з паузою доходить лише FORCE=1: свідома публікація після відкату знімає паузу
+  if [[ "${FORCE:-0}" == 1 ]]; then rm -f "$web_root/HOLD"; fi
   echo "Опубліковано: $release"
 
   # Лишаємо останні $keep версій для відкату (rollback.sh)

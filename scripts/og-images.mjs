@@ -9,7 +9,7 @@ const dist = new URL('../dist/', import.meta.url).pathname;
 const pub = new URL('../public/', import.meta.url).pathname;
 const W = 1200, H = 630;
 // Фото на весь кадр (обрізаються під 1200x630); решта зображень ставиться праворуч від логотипу.
-const PHOTOS = new Set(['site__hero', 'site__interior-1', 'site__interior-2', 'articles__r32', 'articles__compressor']);
+const PHOTOS = { has: (k) => /^(site__(hero|interior-\d+|real-.*)|articles__.*)$/.test(k) };
 
 async function htmlFiles(dir) {
   const out = [];

@@ -8,15 +8,17 @@ import ContactCta from '../components/ContactCta.astro';
 import Sizing from '../components/Sizing.astro';
 import { faqLd } from '../data/faq.mjs';
 import { legacyPages } from '../data/legacy.mjs';
-import { categories, products } from '../lib/catalog';
-import { SITE, url, formatUah } from '../lib/site';
-import { getCollection } from 'astro:content';
+import { minPrice as from, products, shownCategories } from '../lib/catalog';
+import { NO_PRICE, SITE, url, formatUah } from '../lib/site';
+import { posts } from '../lib/posts';
+import PostCard from '../components/PostCard.astro';
 
-const latest = (await getCollection('articles', (a) => !a.data.draft)).sort((a, b) => +b.data.date - +a.data.date).slice(0, 3);
-const ac = categories[0];
-const cold = categories[1];
-const popular = products.filter((p) => ['lito-inverter-air-l12ili', 'master-inverter-air-l12imr', 'lito-inverter-air-l09ili', 'master-inverter-air-l09imr'].includes(p.slug));
-const from = (list: typeof products) => { const n = list.map((p) => p.price).filter((x) => x > 0); return n.length ? Math.min(...n) : 0; };
+const latest = (await posts()).slice(0, 3);
+const ac = shownCategories.find((c) => c.slug === 'kondytsionery');
+const cold = shownCategories.find((c) => c.slug === 'kholodylni-ahrehaty');
+// Найдешевші типорозміри 09 і 12 обох серій; якщо їх приховано, інші моделі з ціною
+const splits = products.filter((p) => p.categorySlug === 'kondytsionery').sort((a, b) => Number(!a.price) - Number(!b.price) || a.price - b.price);
+const popular = [...splits.filter((p) => p.size === '09' || p.size === '12'), ...splits.filter((p) => p.size !== '09' && p.size !== '12')].slice(0, 4);
 const site = { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE.name, url: new URL(url('/'), Astro.site).href, inLanguage: 'uk' };
 const works = [
   { src: 'real-master', alt: 'Внутрішній блок LAir Master Inverter на стіні' },
@@ -38,10 +40,10 @@ const works = [
         <h1 class="text-[2rem] leading-[1.1] font-bold text-white sm:text-[2.75rem] lg:text-[3.2rem]">Кондиціонери LAir для дому й бізнесу</h1>
         <p class="mt-5 max-w-xl text-[17px] leading-relaxed text-white/85">Інверторні спліт-системи Master і Lito охолоджують улітку та обігрівають до -15 °C. Агрегати ECO-COOL тримають температуру в холодильних камерах.</p>
         <div class="mt-8 flex flex-col gap-3 sm:flex-row">
-          <a href={url(`/catalog/${ac.slug}/`)} class="btn-accent">Обрати кондиціонер</a>
+          <a href={url('/catalog/kondytsionery/')} class="btn-accent">Обрати кондиціонер</a>
           <a href="#pidbir" class="btn border border-white/30 text-white hover:bg-white/10">Підібрати за площею</a>
         </div>
-        <p class="mt-6 text-[14px] text-white/70">Ціни на спліт-системи від {formatUah(from(ac.products))}</p>
+        {ac && from(ac.products) > 0 && <p class="mt-6 text-[14px] text-white/70">Ціни на спліт-системи від {formatUah(from(ac.products))}</p>}
       </div>
       <img src={url(SITE.heroImage)} alt="Кондиціонер LAir у світлій вітальні" width="1024" height="1024" fetchpriority="high" class="order-1 h-56 w-full object-cover object-[50%_20%] sm:h-80 lg:order-2 lg:h-full lg:max-h-[600px]" />
     </div>
@@ -49,9 +51,9 @@ const works = [
 
   <PromoBanners />
 
-  <section class="container-x pt-14">
-    <h2 class="text-2xl font-bold sm:text-3xl">Спліт-системи: дві серії</h2>
-    <p class="mt-2 max-w-3xl text-ink-2">Потужність і економність однакові. Різниця в комплектації та ціні.</p>
+  {ac && <section class="container-x pt-14">
+    <h2 class="text-2xl font-bold sm:text-3xl">{ac.series.length === 2 ? 'Спліт-системи: дві серії' : 'Спліт-системи'}</h2>
+    {ac.series.length === 2 && <p class="mt-2 max-w-3xl text-ink-2">Потужність і економність однакові. Різниця в комплектації та ціні.</p>}
     <div class="mt-6 grid gap-4 lg:grid-cols-2">
       {ac.series.map((s) => (
         <a href={url(`/catalog/${ac.slug}/${s.slug}/`)} class="group grid grid-cols-1 gap-5 rounded-[20px] border border-line p-5 transition-colors hover:border-cold sm:grid-cols-[1fr_1.1fr] sm:p-6">
@@ -59,24 +61,24 @@ const works = [
           <div>
             <h3 class="text-xl font-bold group-hover:text-cold sm:text-2xl">{s.title}</h3>
             <ul class="mt-4 space-y-2 text-[15px] text-ink-2">{s.features.slice(0, 5).map((f) => <li class="flex gap-2"><Icon name="check" class="mt-0.5 h-5 w-5 shrink-0 text-cold" />{f}</li>)}</ul>
-            <p class="mt-5 text-lg font-bold">від {formatUah(from(s.products))}</p>
+            <p class="mt-5 text-lg font-bold">{from(s.products) > 0 ? `від ${formatUah(from(s.products))}` : NO_PRICE}</p>
           </div>
         </a>
       ))}
     </div>
-  </section>
+  </section>}
 
   <section id="pidbir" class="container-x scroll-mt-32 pt-14">
     <h2 class="text-2xl font-bold sm:text-3xl">Яка потужність потрібна вашій кімнаті</h2>
     <div class="mt-6"><Sizing /></div>
   </section>
 
-  <section class="container-x pt-14">
+  {popular.length > 0 && <section class="container-x pt-14">
     <h2 class="text-2xl font-bold sm:text-3xl">Популярні моделі</h2>
     <div class="mt-5 grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">{popular.map((p) => <ProductCard p={p} />)}</div>
-  </section>
+  </section>}
 
-  <section class="container-x pt-14">
+  {cold && <section class="container-x pt-14">
     <div class="rounded-[20px] bg-paper-2 p-5 sm:p-10">
       <div class="max-w-3xl">
         <h2 class="text-2xl font-bold sm:text-3xl">{cold.title}</h2>
@@ -92,7 +94,7 @@ const works = [
         ))}
       </div>
     </div>
-  </section>
+  </section>}
 
   <section class="container-x pt-14">
     <h2 class="text-2xl font-bold sm:text-3xl">Техніка LAir на об'єктах</h2>
@@ -103,18 +105,11 @@ const works = [
 
   {latest.length > 0 && (
     <section class="container-x pt-14">
-      <div class="flex items-end justify-between gap-4">
-        <h2 class="text-2xl font-bold sm:text-3xl">Поради</h2>
-        <a href={url('/articles/')} class="shrink-0 text-[15px] font-medium text-cold hover:underline">Усі статті</a>
+      <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+        <h2 class="text-2xl font-bold sm:text-3xl">Новини і поради</h2>
+        <p class="flex gap-5 text-[15px] font-medium text-cold"><a href={url('/news/')} class="hover:underline">Усі новини</a><a href={url('/articles/')} class="hover:underline">Усі статті</a></p>
       </div>
-      <div class="mt-5 grid gap-4 sm:grid-cols-3">
-        {latest.map((a) => (
-          <a href={url(`/articles/${a.id}/`)} class="card group overflow-hidden transition-colors hover:border-cold">
-            <img src={url(a.data.image)} alt="" loading="lazy" width="600" height="375" class="aspect-[16/10] w-full object-cover" />
-            <div class="p-4"><h3 class="font-semibold text-ink group-hover:text-cold">{a.data.title}</h3><p class="mt-1.5 text-[14px] text-ink-2">{a.data.excerpt}</p></div>
-          </a>
-        ))}
-      </div>
+      <div class="mt-5 grid gap-4 sm:grid-cols-3">{latest.map((a) => <PostCard post={a} heading="h3" />)}</div>
     </section>
   )}
 

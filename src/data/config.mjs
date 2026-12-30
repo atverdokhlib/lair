@@ -39,7 +39,7 @@ export const SITE = {
   logo: '/img/site/logo.png',
   logoSize: [390, 176],
   heroImage: '/img/site/hero.webp',
-  placeholder: '/img/site/hero.webp',
+  placeholder: '/img/site/no-photo.svg',
 
   benefits: [
     { icon: 'snow', title: 'Інверторні моделі', text: 'клас охолодження A++, фреон R32' },

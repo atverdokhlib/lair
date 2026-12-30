@@ -121,12 +121,30 @@ test('preflight і health', async () => {
   assert.deepEqual(h, { ok: true, configured: true });
 });
 
-test('без SMTP відповідає 503', async () => {
-  const s = createServer(loadConfig({ SITE_URL: 'https://shop.example' }));
+test('без SMTP відповідає 503, але заявка лишається в журналі', async () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'orders-')), 'orders.jsonl');
+  const s = createServer(loadConfig({ SITE_URL: 'https://shop.example', ORDERS_FILE: file }));
   await new Promise((r) => s.listen(0, '127.0.0.1', r));
-  const r = await fetch(`http://127.0.0.1:${s.address().port}/api/mail/backcall`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://shop.example' }, body: '{}' });
-  assert.equal(r.status, 503);
+  const send = (b) => fetch(`http://127.0.0.1:${s.address().port}/api/mail/backcall`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://shop.example' }, body: JSON.stringify(b) });
+  assert.equal((await send({})).status, 400);
+  assert.equal((await send({ name: 'Олена', phone: '0671234567', message: 'Подзвоніть', elapsed: 9000 })).status, 503);
+  const [o] = readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.equal(o.name, 'Олена'); assert.equal(o.mail, 'error');
   s.close();
+});
+
+test('кирилиця не псується, коли тіло приходить частинами', async () => {
+  const body = Buffer.from(JSON.stringify({ name: 'Їжак', phone: '0671234567', message: 'Потрібен кондиціонер', elapsed: 9000 }));
+  const { request } = await import('node:http');
+  const status = await new Promise((ok, no) => {
+    const r = request(`${base}/api/mail/backcall`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://shop.example', 'X-Real-IP': '7.7.7.7', 'Content-Length': body.length } }, (res) => { res.resume(); ok(res.statusCode); });
+    r.on('error', no);
+    const cut = body.indexOf(Buffer.from('ї'.toUpperCase())) + 1; // посередині літери
+    r.write(body.subarray(0, cut)); setTimeout(() => r.end(body.subarray(cut)), 50);
+  });
+  assert.equal(status, 200);
+  const last = readFileSync(ordersFile, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).at(-1);
+  assert.equal(last.name, 'Їжак');
 });
 
 test('звірка цін з каталогом сайту позначає розбіжності', () => {
