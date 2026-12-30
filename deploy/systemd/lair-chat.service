@@ -15,7 +15,7 @@ Environment=NODE_ENV=production
 # Довідник із зібраного сайту: оновлюється разом із цінами після кожної збірки
 Environment=CONTEXT_FILE=/var/www/lair/current/assistant-context.txt
 WorkingDirectory=/opt/lair/chat
-ExecStart=/usr/bin/env node /opt/lair/chat/server.mjs
+ExecStart=/opt/lair-node/current/bin/node /opt/lair/chat/server.mjs
 Restart=always
 RestartSec=5
 NoNewPrivileges=true

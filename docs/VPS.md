@@ -41,10 +41,10 @@ GitHub (main) ──git fetch──> /opt/lair/src ──npm run build──> di
 
 | Пакет | Версія | Навіщо |
 |---|---|---|
-| Node.js | ≥ 22.23.4 (лінія 22 LTS, з NodeSource) | збірка Astro (вимога `astro@7`) |
-| npm | ≥ 10 (іде з Node 22) | встановлення залежностей з `package-lock.json` |
+| Node.js | 26 LTS, власна копія в `/opt/lair-node` (версія в `deploy/node.env`) | збірка Astro (вимога `astro@7`) |
+| npm | ≥ 10 (іде з Node 26) | встановлення залежностей з `package-lock.json` |
 | git | будь-яка | отримання коду з GitHub |
-| nginx | ≥ 1.18 | віддача статичних файлів, gzip, кеш, редиректи |
+| nginx | актуальний стабільний з nginx.org (зараз 1.30); якщо nginx уже є, підійде від 1.18 | віддача статичних файлів, gzip, кеш, редиректи |
 | certbot + python3-certbot-nginx | будь-яка | безкоштовний HTTPS від Let's Encrypt з автопродовженням |
 | systemd | є в системі | таймери автоматичного оновлення |
 | ufw | опційно | фаєрвол (вмикається лише з `ENABLE_UFW=1`) |
@@ -60,14 +60,14 @@ npm-залежності проєкту (ставляться автоматич
 | `sharp` | генерація OG-картинок під час збірки (тому `npm ci` без `--omit=dev`) |
 | `@astrojs/check`, `typescript` | перевірка типів (`npm run check`) |
 
-Версія Node також записана в `.nvmrc` і `package.json` (`engines`).
+Скрипт сам завантажує Node з nodejs.org, звіряє контрольну суму і кладе в `/opt/lair-node`. Системного Node він не ставить і не оновлює, тому інші сайти на сервері не зачіпає. Лінія 26 підтримується до 30.04.2029. Оновити: нова версія і суми в `deploy/node.env`, коміт, повторити `setup-vps.sh`. Для GitHub Actions версія записана в `.nvmrc`.
 
 ### Доступи і дані
 
 - SSH-доступ до VPS користувачем з `sudo`.
 - Доступ до DNS домену `lair.ua` (панель реєстратора або Cloudflare).
 - Email для Let's Encrypt (на нього приходять попередження про закінчення сертифіката).
-- Доступ з VPS до `github.com`, `registry.npmjs.org`, `deb.nodesource.com` і до SMTP-сервера пошти (порт 465 або 587) і до `api.anthropic.com` для AI-помічника.
+- Доступ з VPS до `github.com`, `registry.npmjs.org`, `nodejs.org` і до SMTP-сервера пошти (порт 465 або 587) і до `api.anthropic.com` для AI-помічника.
 - GitHub-токени не потрібні: репозиторій публічний, код береться через HTTPS.
 
 ## 3. Підготовка DNS
@@ -116,13 +116,13 @@ curl -fsSL https://raw.githubusercontent.com/atverdokhlib/lair/main/deploy/setup
 Скрипт по черзі:
 
 1. Перевіряє, що в nginx ще немає іншого сайту з цим доменом (наприклад, старого). Якщо є, зупиняється з підказкою.
-2. Ставить git, nginx, certbot, Node.js 22.
+2. Ставить git, certbot, nginx (актуальний стабільний з nginx.org; якщо nginx уже є, його версію не змінює) і власну копію Node.js 26 в `/opt/lair-node`.
 3. Додає swap 2 ГБ, якщо RAM менше 1,8 ГБ і swap немає.
 4. Створює системного користувача `lair` (без входу по SSH) і папки `/opt/lair`, `/var/www/lair`.
 5. Пише налаштування в `/etc/lair.env`.
 6. Клонує репозиторій і робить першу збірку.
 7. Встановлює конфіг nginx і вимикає стандартну сторінку "Welcome to nginx".
-8. Вмикає таймери оновлення.
+8. Вмикає таймери оновлення і щоденну копію журналу заявок.
 9. З `ENABLE_UFW=1` вмикає фаєрвол: SSH (22), HTTP, HTTPS.
 10. Якщо DNS уже вказує на сервер, отримує HTTPS-сертифікат і вмикає редирект http → https.
 
@@ -136,9 +136,12 @@ curl -fsSL https://raw.githubusercontent.com/atverdokhlib/lair/main/deploy/setup
 # 1. Пакети
 sudo apt update
 sudo apt install -y ca-certificates curl git nginx certbot python3-certbot-nginx
-curl -fsSL https://deb.nodesource.com/setup_22.x | sudo bash -
-sudo apt install -y nodejs
-node -v        # має бути v22.23.4 або новіше
+sudo apt install -y libatomic1
+# Node.js: архів linux-x64 (або linux-arm64) версії з deploy/node.env, суму звірити з тим самим файлом
+V=26.15.1; curl -fsSLO https://nodejs.org/dist/v$V/node-v$V-linux-x64.tar.gz
+sha256sum node-v$V-linux-x64.tar.gz
+sudo install -d /opt/lair-node && sudo tar xzf node-v$V-linux-x64.tar.gz -C /opt/lair-node --no-same-owner
+sudo ln -sfn /opt/lair-node/node-v$V-linux-x64 /opt/lair-node/current
 
 # 2. Користувач і папки
 sudo useradd --system --home-dir /opt/lair --create-home --shell /usr/sbin/nologin lair
@@ -163,6 +166,8 @@ sudo nginx -t && sudo systemctl reload nginx
 sudo cp /opt/lair/src/deploy/systemd/lair-* /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now lair-build.timer lair-pull.timer
+sudo install -m 755 /opt/lair/src/deploy/backup.sh /usr/local/sbin/lair-backup
+sudo systemctl enable --now lair-backup.timer      # щоденна копія журналу заявок
 
 # 7. Пошта для заявок: SMTP_HOST, SMTP_PASS, MAIL_TO (docs/MAIL.md)
 sudo install -m 600 /opt/lair/src/deploy/mail.env.example /etc/lair-mail.env
@@ -180,7 +185,7 @@ sudo systemctl enable --now lair-chat-restart.path lair-chat.service
 # 9. Адмінка: GITHUB_TOKEN і ADMIN_USERS (docs/ADMIN.md)
 sudo install -m 600 /opt/lair/src/deploy/admin.env.example /etc/lair-admin.env
 sudo systemctl start lair-build                                # ставить адмінку, коли є цей файл
-sudo -u lair node /opt/lair/admin-app/admin/passwd.mjs admin   # рядок для ADMIN_USERS
+sudo -u lair /opt/lair-node/current/bin/node /opt/lair/admin-app/admin/passwd.mjs admin   # рядок для ADMIN_USERS
 sudo nano /etc/lair-admin.env
 sudo systemctl enable --now lair-admin-restart.path lair-admin-rebuild.path lair-admin.service
 
@@ -333,7 +338,7 @@ Workflow `.github/workflows/deploy.yml` і далі публікує копію 
 | certbot: `Timeout during connect` / `NXDOMAIN` | DNS ще не оновився або порт 80 закритий у фаєрволі хостера. Перевір `dig +short`, відкрий 80/443 у панелі хостера і повтори команду certbot. |
 | Збірка падає з `JavaScript heap out of memory` або процес вбито | Мало RAM. Перевір `free -h`, додай swap (скрипт робить це сам при RAM < 1,8 ГБ). |
 | `npm ci` падає на `sharp` | Немає доступу до GitHub/npm або незвичайна архітектура. Перевір мережу з сервера: `curl -I https://registry.npmjs.org`. |
-| `Unsupported engine` / помилка Astro про версію Node | Старий Node з репозиторію Ubuntu. Встанови з NodeSource (див. розділ 4Б), `node -v` має бути ≥ 22.23.4. |
+| `Unsupported engine` / помилка Astro про версію Node | Збірка йде не на власній копії Node. Повтори `setup-vps.sh`, `/opt/lair-node/current/bin/node -v` має бути ≥ 22.23.4. |
 | Ціни на сайті не ті | Ціни беруться лише з `src/data/*.json` у репозиторії. Зміни ціну в адмінці ([ADMIN.md](ADMIN.md)) або у файлі; після коміту в main сайт оновиться за 1-10 хвилин. |
 | Зміни з GitHub не з'являються | `journalctl -u lair-pull -n 50`; часто це помилка збірки, сайт тоді лишається на попередній версії. |
 | 403/404 на всьому сайті | Немає жодної збірки: `ls -l /var/www/lair/current`, запусти `sudo systemctl start lair-build`. |
@@ -353,5 +358,5 @@ deploy/systemd/lair-mailer* пошта для заявок і її переза�
 deploy/mail.env.example                приклад /etc/lair-mail.env (без пароля)
 deploy/mail-check.sh                   перевірка SMTP і пробний лист
 mailer/                                сервіс, що надсилає заявки через SMTP (docs/MAIL.md)
-.nvmrc, package.json (engines)         версія Node.js
+.nvmrc, deploy/node.env                версія Node.js
 ```

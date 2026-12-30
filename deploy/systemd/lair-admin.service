@@ -25,7 +25,7 @@ Environment=REBUILD_DIR=/var/lib/lair-admin/rebuild
 Environment=ORDERS_FILES=lair:/var/lib/lair-mailer/orders.jsonl
 Environment=ORDERS_STATUS_FILE=/var/lib/lair-admin/orders-status.json
 WorkingDirectory=/opt/lair/admin-app/admin
-ExecStart=/usr/bin/env node /opt/lair/admin-app/admin/server.mjs
+ExecStart=/opt/lair-node/current/bin/node /opt/lair/admin-app/admin/server.mjs
 Restart=always
 RestartSec=5
 NoNewPrivileges=true

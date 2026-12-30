@@ -36,6 +36,10 @@ export default defineConfig({
       return item;
     },
   })],
-  vite: { plugins: [tailwindcss()] },
+  vite: {
+    plugins: [tailwindcss()],
+    // Шрифти завжди окремими файлами: вставлені в CSS (data:) блокує CSP сайту (font-src 'self')
+    build: { assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined) },
+  },
   build: { format: 'directory' },
 });

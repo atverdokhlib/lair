@@ -4,13 +4,14 @@
 // Налаштування в оточенні (на VPS: /etc/lair-mail.env, див. deploy/mail.env.example):
 //   SMTP_HOST, SMTP_PORT (465 або 587), SMTP_SECURE (true для 465), SMTP_USER, SMTP_PASS,
 //   MAIL_FROM, MAIL_TO (кілька адрес через кому), SITE_URL, ALLOWED_ORIGINS, SITE_LABEL, PORT
+//   CUSTOMER_RECEIPT=false  не надсилати відвідувачу лист-підтвердження; RECEIPT_DAILY_MAX  скільки їх на добу
 //   ORDERS_FILE  журнал заявок (JSONL) для адмінки; systemd задає /var/lib/<сайт>-mailer/orders.jsonl
 import http from 'node:http';
 import { readFileSync, statSync } from 'node:fs';
 import { appendFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import nodemailer from 'nodemailer';
-import { validate, compose, rateLimiter, SITE_TAG } from './lib.mjs';
+import { validate, compose, rateLimiter, composeReceipt, receiptLimiter, SITE_TAG } from './lib.mjs';
 
 const labelOf = (label, d) => label || (d.message || '').match(SITE_TAG)?.[0] || '';
 
@@ -44,6 +45,9 @@ export function loadConfig(env = process.env) {
       socketTimeout: 30_000,
     },
     rate: { max: Number(env.RATE_MAX || 5), maxTotal: Number(env.RATE_MAX_TOTAL || 60) },
+    // Лист-підтвердження відвідувачу, який вказав пошту
+    receipt: env.CUSTOMER_RECEIPT !== 'false',
+    receiptRate: { daily: Number(env.RECEIPT_DAILY_MAX || 40) },
     // prices.json зібраного сайту: звірка цін у листі (systemd задає шлях до /var/www/.../current/prices.json)
     pricesFile: env.PRICES_FILE || '',
     ordersFile: env.ORDERS_FILE || '',
@@ -92,6 +96,7 @@ export function isConfigured(c) {
 
 export function createServer(c = loadConfig(), transport = isConfigured(c) ? nodemailer.createTransport(c.smtp) : null) {
   const allow = rateLimiter(c.rate);
+  const allowReceipt = receiptLimiter(c.receiptRate);
   const prices = pricesLoader(c.pricesFile);
 
   return http.createServer(async (req, res) => {
@@ -167,11 +172,26 @@ export function createServer(c = loadConfig(), transport = isConfigured(c) ? nod
       });
       console.log(`sent ${kind}${v.data.orderId ? ' ' + v.data.orderId : ''}`);
       await logOrder(c.ordersFile, kind, v.data, { label: labelOf(c.label, v.data), subject });
-      return send(200, { success: true });
+      send(200, { success: true });
     } catch (e) {
       console.error(`smtp error (${kind}): ${e?.code || ''} ${e?.message || e}`);
       await logOrder(c.ordersFile, kind, v.data, { label: labelOf(c.label, v.data), subject, mail: 'error' });
       return send(502, { success: false, error: 'smtp' });
+    }
+    // Підтвердження клієнту: після відповіді сайту, і його збій заявці не шкодить
+    if (c.receipt && v.data.email && allowReceipt(v.data.email, ip)) {
+      try {
+        await transport.sendMail({
+          from: c.from,
+          to: { name: '', address: v.data.email },
+          replyTo: prices()?.contact?.email || undefined,
+          ...composeReceipt({ site: c.site, contact: prices()?.contact }),
+          headers: { 'Auto-Submitted': 'auto-replied', 'X-Auto-Response-Suppress': 'All' },
+        });
+        console.log('receipt sent');
+      } catch (e) {
+        console.error(`receipt error: ${e?.code || e?.message || e}`);
+      }
     }
   });
 }

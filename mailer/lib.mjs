@@ -130,3 +130,36 @@ export function rateLimiter({ max = 5, windowMs = 10 * 60_000, maxTotal = 60, to
     return true;
   };
 }
+
+/**
+ * Підтвердження відвідувачу. Текст сталий: нічого з форми сюди не потрапляє,
+ * інакше через форму можна було б розсилати чужим людям власний текст від імені магазину.
+ */
+export function composeReceipt({ site = '', contact = null } = {}) {
+  const reach = [contact?.phone && `телефон ${contact.phone}`, contact?.email && `пошта ${contact.email}`].filter(Boolean).join(', ');
+  return {
+    subject: 'LAir: ми отримали вашу заявку',
+    text: [
+      'Вітаємо!', '',
+      'Дякуємо за звернення. Ми отримали вашу заявку, менеджер зв’яжеться з вами за вказаним номером телефону.', '',
+      ...(reach ? [`Якщо питання термінове: ${reach}.`, ''] : []),
+      'Це автоматичний лист. Якщо ви не залишали заявку, просто не зважайте на нього.', '',
+      'LAir', ...(site ? [site] : []),
+    ].join('\n') + '\n',
+  };
+}
+
+/** Підтвердження: одне на адресу за добу, до perIp з однієї IP і до daily разом, щоб формою не засипали чужу скриньку. */
+export function receiptLimiter({ daily = 40, perIp = 3, now = () => Date.now() } = {}) {
+  const DAY = 24 * 60 * 60_000;
+  let sent = [];
+  return function allow(email, ip) {
+    const t = now();
+    sent = sent.filter((x) => t - x.t < DAY);
+    // user+1@ і user+2@ ведуть в одну скриньку
+    const to = email.toLowerCase().replace(/\+[^@]*@/, '@');
+    if (sent.length >= daily || sent.some((x) => x.to === to) || sent.filter((x) => x.ip === ip).length >= perIp) return false;
+    sent.push({ t, to, ip });
+    return true;
+  };
+}

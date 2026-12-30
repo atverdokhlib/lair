@@ -1,0 +1,11 @@
+[Unit]
+Description=Сайт: копія журналу заявок
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/lair-backup
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true

@@ -21,6 +21,9 @@ main() {
   local mode="${1:-full}"
   local src="$app_dir/src"
 
+  # Власна копія Node.js сайту (її ставить setup-vps.sh), щоб не залежати від системної
+  if [[ -x /opt/lair-node/current/bin/node ]]; then export PATH="/opt/lair-node/current/bin:$PATH"; fi
+
   export SITE_URL="${SITE_URL:-https://lair.ua}"
   export BASE_PATH="${BASE_PATH:-/}"
   # Форми шлють заявки на поштовий сервіс на цьому ж сервері (mailer/, nginx /api/mail/)

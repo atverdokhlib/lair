@@ -19,7 +19,7 @@ StateDirectory=lair-mailer
 StateDirectoryMode=0750
 Environment=ORDERS_FILE=/var/lib/lair-mailer/orders.jsonl
 WorkingDirectory=/opt/lair/mailer
-ExecStart=/usr/bin/env node /opt/lair/mailer/server.mjs
+ExecStart=/opt/lair-node/current/bin/node /opt/lair/mailer/server.mjs
 Restart=always
 RestartSec=5
 NoNewPrivileges=true

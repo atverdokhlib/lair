@@ -5,7 +5,7 @@ import { createServer, loadConfig, pricesLoader } from '../server.mjs';
 import { writeFileSync, mkdtempSync, utimesSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { validate, compose, rateLimiter } from '../lib.mjs';
+import { validate, compose, rateLimiter, composeReceipt, receiptLimiter } from '../lib.mjs';
 
 const inbox = [];
 let smtp, app, base;
@@ -28,7 +28,7 @@ before(async () => {
     SMTP_USER: 'shop', SMTP_PASS: 'secret',
     MAIL_FROM: 'Сайт <site@example.com>', MAIL_TO: 'manager@example.com',
     SITE_URL: 'https://shop.example', ALLOWED_ORIGINS: 'https://owner.github.io', SITE_LABEL: '',
-    RATE_MAX: '3', ORDERS_FILE: ordersFile,
+    RATE_MAX: '3', ORDERS_FILE: ordersFile, CUSTOMER_RECEIPT: 'false',
   });
   c.smtp.ignoreTLS = true;
   app = createServer(c);
@@ -193,4 +193,37 @@ test('кожна заявка записується в журнал для ад
   assert.equal(o.items.length, 2);
   assert.ok(lines.some((x) => x.kind === 'backcall'));
   assert.equal(new Set(lines.map((x) => x.id)).size, lines.length, 'id унікальні');
+});
+
+test('підтвердження клієнту: сталий текст без даних з форми, раз на адресу', async () => {
+  const c = loadConfig({ SMTP_HOST: 'x', MAIL_FROM: 'Сайт <site@example.com>', MAIL_TO: 'manager@example.com', SITE_URL: 'https://shop.example' });
+  const sent = [];
+  const srv = createServer(c, { sendMail: async (m) => { sent.push(m); if (m.to?.address === 'fail@example.com') throw new Error('bounce'); } });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const go = (email, ip = '1.1.1.1') => fetch(`http://127.0.0.1:${srv.address().port}/api/mail/backcall`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://shop.example', 'X-Real-IP': ip },
+    body: JSON.stringify({ name: 'СПАМ-ІМʼЯ', phone: '0671234567', email, message: 'СПАМ https://evil.example', elapsed: 9000 }),
+  }).then(async (r) => { await r.json(); await new Promise((ok) => setTimeout(ok, 20)); return r.status; });
+  const receipts = () => sent.filter((m) => m.to?.address);
+  assert.equal(await go('client@example.com'), 200);
+  assert.equal(receipts().length, 1);
+  assert.equal(receipts()[0].to.address, 'client@example.com');
+  assert.doesNotMatch(JSON.stringify(receipts()[0]), /СПАМ|evil|0671234567/);
+  assert.equal(await go('Client+2@example.com', '2.2.2.2'), 200);
+  assert.equal(await go(''), 200);
+  assert.equal(receipts().length, 1, 'та сама скринька вдруге не отримує');
+  assert.equal(await go('fail@example.com', '3.3.3.3'), 200, 'збій підтвердження не ламає заявку');
+  assert.equal(await go('a@example.com,b@example.com', '4.4.4.4'), 400);
+  assert.equal(sent.filter((m) => m.to === 'manager@example.com').length, 4);
+  srv.close();
+});
+
+test('підтвердження: ліміти на адресу, IP і добу', () => {
+  let t = 0;
+  const allow = receiptLimiter({ daily: 4, perIp: 2, now: () => t });
+  assert.deepEqual([allow('a@x.ua', '1'), allow('A@x.ua', '2'), allow('b@x.ua', '1'), allow('c@x.ua', '1')], [true, false, true, false]);
+  assert.deepEqual([allow('d@x.ua', '3'), allow('e@x.ua', '4'), allow('f@x.ua', '5')], [true, true, false]);
+  t = 25 * 3600_000;
+  assert.equal(allow('a@x.ua', '1'), true);
+  assert.match(composeReceipt({ contact: { phone: '123', email: 'i@x.ua' } }).text, /телефон 123, пошта i@x\.ua/);
 });

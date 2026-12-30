@@ -30,7 +30,7 @@ ENV_FILE=/etc/lair.env
 MAIL_ENV=/etc/lair-mail.env
 ADMIN_ENV=/etc/lair-admin.env
 CHAT_ENV=/etc/lair-chat.env
-NODE_MIN=22.23.4
+NODE_DIR=/opt/lair-node
 
 # Домен проксується через Cloudflare? (відповідь з заголовком server: cloudflare)
 behind_cloudflare() {
@@ -70,20 +70,39 @@ done
 step "Системні пакети"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -y -q ca-certificates curl git nginx certbot python3-certbot-nginx
+# libatomic1 потрібна Node.js 26, на мінімальних образах її немає
+apt-get install -y -q ca-certificates curl git libatomic1
 
-step "Node.js $NODE_MIN+ (NodeSource 22.x)"
-node_ok() {
-  command -v node >/dev/null && node -e "
-    const [a,b,c]=process.versions.node.split('.').map(Number),[x,y,z]='$NODE_MIN'.split('.').map(Number);
-    process.exit(a>x||(a===x&&(b>y||(b===y&&c>=z)))?0:1)"
-}
-if ! node_ok; then
-  curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
-  apt-get install -y -q nodejs
+step "nginx"
+# nginx, який уже є на сервері, не міняємо: на ньому можуть працювати інші сайти.
+# На новий сервер ставимо актуальну стабільну версію з офіційного репозиторію nginx.org.
+NGINX_LIST=/etc/apt/sources.list.d/lair-nginx.list
+fresh_nginx=0
+if ! command -v nginx >/dev/null; then
+  fresh_nginx=1
+  # shellcheck disable=SC1091
+  os_id=$(. /etc/os-release && echo "$ID"); codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
+  install -d -m 755 /etc/apt/keyrings
+  if curl -fsSL --retry 3 -o /etc/apt/keyrings/lair-nginx.asc https://nginx.org/keys/nginx_signing.key \
+     && curl -fsSL -o /dev/null "https://nginx.org/packages/$os_id/dists/$codename/Release"; then
+    chmod 644 /etc/apt/keyrings/lair-nginx.asc
+    echo "deb [signed-by=/etc/apt/keyrings/lair-nginx.asc] https://nginx.org/packages/$os_id $codename nginx" > "$NGINX_LIST"
+    printf 'Package: *\nPin: origin nginx.org\nPin-Priority: 900\n' > /etc/apt/preferences.d/lair-nginx
+  fi
+  if ! { apt-get update -q && apt-get install -y -q nginx; }; then
+    echo "З nginx.org не вийшло, ставлю nginx із системного репозиторію."
+    rm -f "$NGINX_LIST" /etc/apt/preferences.d/lair-nginx
+    apt-get update -q
+    apt-get install -y -q nginx
+  fi
+elif [[ -f "$NGINX_LIST" ]]; then
+  # Його ставив цей скрипт: оновлюємо в межах стабільної лінії
+  apt-get install -y -q nginx
+else
+  echo "nginx уже був на сервері, версію не змінюю."
 fi
-node_ok || die "Node.js $(node -v 2>/dev/null) замалий, потрібен $NODE_MIN+"
-echo "node $(node -v), npm $(npm -v)"
+nginx -v
+apt-get install -y -q certbot python3-certbot-nginx
 
 step "Swap (збірці потрібно ~500 МБ RAM)"
 mem_mb=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)
@@ -135,6 +154,37 @@ ROOT_SRC=$(mktemp -d)
 trap 'rm -rf "$ROOT_SRC"' EXIT
 git clone --quiet --depth 1 --branch "$BRANCH" "$REPO_URL" "$ROOT_SRC/src"
 SRC="$ROOT_SRC/src/deploy"
+# shellcheck disable=SC1091
+source "$SRC/node.env"
+
+step "Node.js для сайту (окрема копія в $NODE_DIR)"
+# Системний Node не ставимо й не оновлюємо: ним можуть користуватися інші сайти на сервері
+install_node() {
+  local arch sha tmp
+  case "$(uname -m)" in
+    x86_64) arch=x64; sha=$NODE_SHA_x64 ;;
+    aarch64) arch=arm64; sha=$NODE_SHA_arm64 ;;
+    *) die "процесор $(uname -m) не підтримується, потрібен x86_64 або arm64" ;;
+  esac
+  [[ "$NODE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && -n "$sha" ]] || die "пошкоджений deploy/node.env"
+  local name="node-v$NODE_VERSION-linux-$arch" dst="$NODE_DIR/v$NODE_VERSION"
+  if [[ ! -x "$dst/bin/node" ]]; then
+    install -d -o root -g root -m 755 "$NODE_DIR"
+    tmp=$(mktemp -d "$NODE_DIR/.tmp.XXXXXX")
+    curl -fsSL --retry 3 -o "$tmp/node.tar.gz" "https://nodejs.org/dist/v$NODE_VERSION/$name.tar.gz" || { rm -rf "$tmp"; die "не вдалося завантажити Node.js з nodejs.org"; }
+    echo "$sha  $tmp/node.tar.gz" | sha256sum -c --quiet || { rm -rf "$tmp"; die "контрольна сума Node.js не збігається"; }
+    tar -xzf "$tmp/node.tar.gz" -C "$tmp" --no-same-owner
+    rm -rf "$dst"
+    mv "$tmp/$name" "$dst"
+    rm -rf "$tmp"
+  fi
+  "$dst/bin/node" -e 0 || die "Node.js $NODE_VERSION не запускається на цій системі"
+  ln -sfn "$dst" "$NODE_DIR/current"
+}
+install_node
+export PATH="$NODE_DIR/current/bin:$PATH"
+echo "node $(node -v), npm $(npm -v)"
+
 
 if [[ ! -f "$MAIL_ENV" ]]; then
   # Шаблон без пароля; пароль SMTP вписується вручну (див. docs/MAIL.md)
@@ -179,8 +229,15 @@ fi
 step "Перша збірка (1-3 хвилини)"
 sudo -u "$APP_USER" env HOME="$APP_DIR" CONFIG="$ENV_FILE" bash "$APP_DIR/src/deploy/deploy.sh"
 
-step "nginx"
+step "Сайт у nginx"
 nginx -t 2>/dev/null || die "конфіг nginx на цьому сервері вже з помилкою (ще до сайту LAir). Подивись: sudo nginx -t"
+# Пакет з nginx.org не має папок sites-*, підключаємо їх так само, як в Ubuntu
+install -d -m 755 /etc/nginx/sites-available /etc/nginx/sites-enabled
+if ! nginx -T 2>/dev/null | grep -qE '^[[:space:]]*include[[:space:]]+/etc/nginx/sites-enabled/'; then
+  echo 'include /etc/nginx/sites-enabled/*;' > /etc/nginx/conf.d/lair-sites.conf
+fi
+# Щойно встановлений nginx: стандартна сторінка не потрібна
+if [[ "$fresh_nginx" == 1 && -f /etc/nginx/conf.d/default.conf ]]; then mv /etc/nginx/conf.d/default.conf /etc/nginx/conf.d/default.conf.off; fi
 conf_backup=$(mktemp -d)
 for name in lair lair-redirect; do
   if [[ -e "/etc/nginx/sites-enabled/$name.conf" ]]; then cp -p "/etc/nginx/sites-available/$name.conf" "$conf_backup/"; fi
@@ -230,6 +287,11 @@ install -m 644 "$SRC"/systemd/lair-*.service "$SRC"/systemd/lair-*.timer "$SRC"/
 systemctl daemon-reload
 systemctl enable --now lair-build.timer lair-pull.timer
 
+step "Щоденна копія журналу заявок"
+install -o root -g root -m 755 "$SRC/backup.sh" /usr/local/sbin/lair-backup
+systemctl enable --now lair-backup.timer
+lair-backup || echo "Копію не зроблено, дивись рядки вище."
+
 step "Пошта для заявок (SMTP)"
 systemctl enable --now lair-mailer-restart.path
 systemctl enable lair-mailer.service
@@ -271,7 +333,7 @@ if grep -qE '^GITHUB_TOKEN=.+' "$ADMIN_ENV" && { grep -qE '^ADMIN_EMAILS=.+' "$A
   fi
 else
   echo "Адмінку ще не налаштовано. Щоб увімкнути (docs/ADMIN.md):"
-  echo "  1. sudo -u $APP_USER node $APP_DIR/admin-app/admin/passwd.mjs admin   (і створи токен GitHub)"
+  echo "  1. sudo -u $APP_USER $NODE_DIR/current/bin/node $APP_DIR/admin-app/admin/passwd.mjs admin   (і створи токен GitHub)"
   echo "  2. sudo nano $ADMIN_ENV        (ADMIN_USERS=... і GITHUB_TOKEN=...)"
   echo "  3. sudo systemctl restart lair-admin"
 fi
