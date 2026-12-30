@@ -22,12 +22,12 @@ export const SITE = {
   schemaType: 'Organization',
 
   city: 'Львів',
-  street: 'вул. Дунайська, 32а',
+  street: 'вул. Данила Апостола, 7',
   postalCode: '79000',
-  address: 'м. Львів, вул. Дунайська, 32а',
+  address: 'м. Львів, вул. Данила Апостола, 7',
   areaServed: 'Україна',
-  mapEmbed: 'https://www.google.com/maps?q=' + encodeURIComponent('Львів, вул. Дунайська, 32а') + '&z=16&output=embed',
-  mapLink: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Львів, вул. Дунайська, 32а'),
+  mapEmbed: 'https://www.google.com/maps?q=' + encodeURIComponent('Львів, вул. Данила Апостола, 7') + '&z=16&output=embed',
+  mapLink: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Львів, вул. Данила Апостола, 7'),
 
   phones: [{ label: '+380 73 981 4779', tel: '+380739814779', note: 'Продаж, сервіс і консультації' }],
   email: 'info@lair.com.ua',
@@ -45,7 +45,7 @@ export const SITE = {
   benefits: [
     { icon: 'snow', title: 'Інверторні моделі', text: 'клас охолодження A++, фреон R32' },
     { icon: 'shield', title: 'Гарантія', text: '2 роки на спліт-системи' },
-    { icon: 'wrench', title: 'Сервісний центр', text: 'Львів, вул. Дунайська, 32а' },
+    { icon: 'wrench', title: 'Сервісний центр', text: 'Львів, вул. Данила Апостола, 7' },
     { icon: 'doc', title: 'Інструкції українською', text: 'для моделей Master, Lito та ECO-COOL' },
   ],
   searchPlaceholder: 'Пошук: модель, серія або код',
