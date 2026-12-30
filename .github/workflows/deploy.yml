@@ -29,7 +29,7 @@ jobs:
       # AI-помічник (docs/CHAT.md), напр. https://lair.ua/api/chat; без змінної працює довідковий режим
       CHAT_ENDPOINT: ${{ vars.CHAT_ENDPOINT }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
